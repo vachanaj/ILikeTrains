@@ -3577,12 +3577,6 @@
 		(uuid "b7cb4841-daad-4b24-926a-34d22311738b")
 	)
 	(junction
-		(at 144.78 29.21)
-		(diameter 0)
-		(color 0 0 0 0)
-		(uuid "b9a4ca1d-df7c-4dd0-bcf4-fa6b50fd9aae")
-	)
-	(junction
 		(at 74.93 132.08)
 		(diameter 0)
 		(color 0 0 0 0)
@@ -3629,6 +3623,12 @@
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "fb5adb85-8294-4282-a8c0-2ffa6830d201")
+	)
+	(junction
+		(at 144.78 29.21)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "ffe152dc-9ace-410e-90cc-edeaca25a8f7")
 	)
 	(no_connect
 		(at 152.4 130.81)
@@ -3962,16 +3962,6 @@
 	)
 	(wire
 		(pts
-			(xy 133.35 29.21) (xy 171.45 29.21)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "3ad7529f-b704-48e5-bd60-8b759f583fb4")
-	)
-	(wire
-		(pts
 			(xy 81.28 25.4) (xy 88.9 25.4)
 		)
 		(stroke
@@ -4009,6 +3999,16 @@
 			(type default)
 		)
 		(uuid "4890c88a-5b29-4e9c-9a13-407704a250e4")
+	)
+	(wire
+		(pts
+			(xy 144.78 29.21) (xy 144.78 33.02)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "4af1ae5a-1a55-4091-893c-96ebc6a7d26d")
 	)
 	(wire
 		(pts
@@ -4352,6 +4352,16 @@
 	)
 	(wire
 		(pts
+			(xy 144.78 29.21) (xy 171.45 29.21)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "a8638bf5-bc1c-4e49-8f58-f3e8d594d2be")
+	)
+	(wire
+		(pts
 			(xy 162.56 80.01) (xy 162.56 82.55)
 		)
 		(stroke
@@ -4632,16 +4642,6 @@
 	)
 	(wire
 		(pts
-			(xy 133.35 33.02) (xy 133.35 29.21)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "f0909321-3d47-449e-a33b-2c18495a48b8")
-	)
-	(wire
-		(pts
 			(xy 88.9 105.41) (xy 90.17 105.41)
 		)
 		(stroke
@@ -4913,7 +4913,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "C"
+		(property "Value" "0.1u"
 			(at 86.36 50.7999 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5470,7 +5470,7 @@
 				)
 			)
 		)
-		(property "Value" "R"
+		(property "Value" "68k"
 			(at 86.36 40.64 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5797,7 +5797,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "C"
+		(property "Value" "0.1u"
 			(at 85.09 30.4799 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6064,7 +6064,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "C"
+		(property "Value" "22u"
 			(at 157.48 41.9099 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6307,7 +6307,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "R"
+		(property "Value" "12k"
 			(at 147.32 48.2599 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6886,7 +6886,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "R"
+		(property "Value" "180k"
 			(at 147.32 38.0999 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7046,7 +7046,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "C"
+		(property "Value" "0.1u"
 			(at 166.37 77.4699 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7516,7 +7516,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "C"
+		(property "Value" "0.1u"
 			(at 129.54 30.4799 0)
 			(show_name no)
 			(do_not_autoplace no)
