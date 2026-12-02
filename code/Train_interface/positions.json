@@ -1,0 +1,22 @@
+{
+  "type": "position_update",
+  "timestamp": 1796150000.123,
+  "trains": [
+    {
+      "id": "train_1",
+      "x": 125.4,
+      "y": 83.2,
+      "frequency": 20000,
+      "signal_strength": 0.85,
+      "valid": true
+    },
+    {
+      "id": "train_2",
+      "x": 240.1,
+      "y": 160.7,
+      "frequency": 21000,
+      "signal_strength": 0.72,
+      "valid": true
+    }
+  ]
+}
