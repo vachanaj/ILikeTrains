@@ -74,7 +74,7 @@ async def simulate_test_train():
     straight = 1095.0
     arc = math.pi * radius
     perimeter = 2 * straight + 2 * arc
-    speed = 300.0  # mm/s
+    speed = 200.0  # mm/s
     start = time.time()
     while True:
         d = ((time.time() - start) * speed) % perimeter

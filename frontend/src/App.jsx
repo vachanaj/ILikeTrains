@@ -7,7 +7,7 @@ import {
 import "./App.css";
 
 const WS_URL = "ws://localhost:8000/ws";
-const MAX_HISTORY = 100;
+const MAX_HISTORY = 50;
 
 // Track: 109.5 cm straights, semicircle radius 36.5 cm on each short side
 // (stadium of 182.5 x 73 cm). Positions are mm from the bounding box's
@@ -259,9 +259,9 @@ function App() {
                             .join(" ")}
                           fill="none"
                           stroke={train.color}
-                          strokeWidth="3"
+                          strokeWidth="2"
                           strokeLinecap="round"
-                          opacity="0.35"
+                          opacity="0.4"
                         />
                       )}
 
