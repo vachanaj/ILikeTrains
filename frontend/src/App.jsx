@@ -9,24 +9,79 @@ import "./App.css";
 const WS_URL = "ws://localhost:8000/ws";
 const MAX_HISTORY = 50;
 
-// Track: 109.5 cm straights, semicircle radius 36.5 cm on each short side
-// (stadium of 182.5 x 73 cm). Positions are mm from the bounding box's
-// top-left corner; the SVG draws it at 2 units per cm.
+// Layout (mm, origin at the top-left of the main loop's bounding box, y down):
+// - main loop: stadium, 1095 straights, 365 radius ends (1825 x 730)
+// - outer bypass above the top straight, 65 off the main centre line, leaving
+//   and rejoining the loop at the peaks of the two semicircular ends
+// - inner dead-end siding off the bottom straight's right end (opposite side
+//   to the bypass): S-curve over 360 to 78 inside the loop, then parallel until
+//   170 short of the left edge
 const SVG_PER_MM = 0.2;
-const TRACK_W = 1825 * SVG_PER_MM;
-const TRACK_H = 730 * SVG_PER_MM;
-const TRACK_X = (500 - TRACK_W) / 2;
-const TRACK_Y = (300 - TRACK_H) / 2;
-const TRACK_R = TRACK_H / 2;
-const TRACK_PATH =
-  `M ${TRACK_X + TRACK_R} ${TRACK_Y} ` +
-  `H ${TRACK_X + TRACK_W - TRACK_R} ` +
-  `A ${TRACK_R} ${TRACK_R} 0 0 1 ${TRACK_X + TRACK_W - TRACK_R} ${TRACK_Y + TRACK_H} ` +
-  `H ${TRACK_X + TRACK_R} ` +
-  `A ${TRACK_R} ${TRACK_R} 0 0 1 ${TRACK_X + TRACK_R} ${TRACK_Y} Z`;
+const GRID_SIZE = 50 * SVG_PER_MM; // 5 cm squares, aligned to the loop's corner
+const LOOP_W = 1825;
+const LOOP_H = 730;
+const R = LOOP_H / 2;
+const STRAIGHT = LOOP_W - 2 * R;
+const BYPASS_OFFSET = 65;
+const BYPASS_BLEND_DEG = 55;
+const SIDING_OFFSET = 78;
+const SIDING_S_LENGTH = 360;
+const SIDING_END_GAP = 530;
+
+// Centre the layout (including the bypass above the loop) in the 500x300 view
+const TRACK_X = (500 - LOOP_W * SVG_PER_MM) / 2;
+const TRACK_Y = (300 - (LOOP_H + BYPASS_OFFSET) * SVG_PER_MM) / 2 + BYPASS_OFFSET * SVG_PER_MM;
 
 const toSvgX = (xMm) => TRACK_X + xMm * SVG_PER_MM;
 const toSvgY = (yMm) => TRACK_Y + yMm * SVG_PER_MM;
+
+const smooth = (t) => t * t * (3 - 2 * t);
+const polyPath = (pts) =>
+  pts.map(([x, y], i) => `${i ? "L" : "M"} ${toSvgX(x)} ${toSvgY(y)}`).join(" ");
+
+const MAIN_PATH =
+  `M ${toSvgX(R)} ${toSvgY(0)} ` +
+  `H ${toSvgX(R + STRAIGHT)} ` +
+  `A ${R * SVG_PER_MM} ${R * SVG_PER_MM} 0 0 1 ${toSvgX(R + STRAIGHT)} ${toSvgY(LOOP_H)} ` +
+  `H ${toSvgX(R)} ` +
+  `A ${R * SVG_PER_MM} ${R * SVG_PER_MM} 0 0 1 ${toSvgX(R)} ${toSvgY(0)} Z`;
+
+function bypassPoints() {
+  const steps = 24;
+  const pts = [];
+  // Left end: peak (180 deg) to top (270 deg), radius blending out to R + offset
+  for (let i = 0; i <= steps; i++) {
+    const deg = 180 + (90 * i) / steps;
+    const t = Math.min((deg - 180) / BYPASS_BLEND_DEG, 1);
+    const r = R + BYPASS_OFFSET * smooth(t);
+    const a = (deg * Math.PI) / 180;
+    pts.push([R + r * Math.cos(a), R + r * Math.sin(a)]);
+  }
+  // Right end: top (270 deg) to peak (360 deg), radius blending back to R
+  for (let i = 0; i <= steps; i++) {
+    const deg = 270 + (90 * i) / steps;
+    const t = Math.min((360 - deg) / BYPASS_BLEND_DEG, 1);
+    const r = R + BYPASS_OFFSET * smooth(t);
+    const a = (deg * Math.PI) / 180;
+    pts.push([R + STRAIGHT + r * Math.cos(a), R + r * Math.sin(a)]);
+  }
+  return pts;
+}
+
+function sidingPoints() {
+  const steps = 24;
+  const pts = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    pts.push([R + STRAIGHT - SIDING_S_LENGTH * t, LOOP_H - SIDING_OFFSET * smooth(t)]);
+  }
+  pts.push([SIDING_END_GAP, LOOP_H - SIDING_OFFSET]);
+  return pts;
+}
+
+const BYPASS_PATH = polyPath(bypassPoints());
+const SIDING_PATH = polyPath(sidingPoints());
+const TRACK_PATHS = [MAIN_PATH, BYPASS_PATH, SIDING_PATH];
 
 function App() {
   const [trains, setTrains] = useState([]);
@@ -207,12 +262,14 @@ function App() {
                 <defs>
                   <pattern
                     id="grid"
-                    width="25"
-                    height="25"
+                    x={TRACK_X}
+                    y={TRACK_Y}
+                    width={GRID_SIZE}
+                    height={GRID_SIZE}
                     patternUnits="userSpaceOnUse"
                   >
                     <path
-                      d="M 25 0 L 0 0 0 25"
+                      d={`M ${GRID_SIZE} 0 L 0 0 0 ${GRID_SIZE}`}
                       fill="none"
                       stroke="#263345"
                       strokeWidth="1"
@@ -222,20 +279,27 @@ function App() {
 
                 <rect width="500" height="300" fill="url(#grid)" />
 
-                <path
-                  d={TRACK_PATH}
-                  fill="none"
-                  stroke="#475569"
-                  strokeWidth="8"
-                />
+                {TRACK_PATHS.map((d, i) => (
+                  <path
+                    key={`bed-${i}`}
+                    d={d}
+                    fill="none"
+                    stroke="#475569"
+                    strokeWidth="4"
+                    strokeLinejoin="round"
+                  />
+                ))}
 
-                <path
-                  d={TRACK_PATH}
-                  fill="none"
-                  stroke="#cbd5e1"
-                  strokeWidth="2"
-                  strokeDasharray="9 9"
-                />
+                {TRACK_PATHS.map((d, i) => (
+                  <path
+                    key={`rail-${i}`}
+                    d={d}
+                    fill="none"
+                    stroke="#cbd5e1"
+                    strokeWidth="1"
+                    strokeDasharray="5 5"
+                  />
+                ))}
 
                 <text x="250" y="145" className="track-center">
                   POSITIONING SYSTEM

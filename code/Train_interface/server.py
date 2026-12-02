@@ -5,7 +5,7 @@
 #http://localhost:8000/api/trains
 
 #in frontend directory run:
-#npm run dev
+# npm run dev
 #http://localhost:5173/
 
 from fastapi import FastAPI, WebSocket
