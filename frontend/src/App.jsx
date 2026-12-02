@@ -9,6 +9,25 @@ import "./App.css";
 const WS_URL = "ws://localhost:8000/ws";
 const MAX_HISTORY = 100;
 
+// Track: 109.5 cm straights, semicircle radius 36.5 cm on each short side
+// (stadium of 182.5 x 73 cm). Positions are mm from the bounding box's
+// top-left corner; the SVG draws it at 2 units per cm.
+const SVG_PER_MM = 0.2;
+const TRACK_W = 1825 * SVG_PER_MM;
+const TRACK_H = 730 * SVG_PER_MM;
+const TRACK_X = (500 - TRACK_W) / 2;
+const TRACK_Y = (300 - TRACK_H) / 2;
+const TRACK_R = TRACK_H / 2;
+const TRACK_PATH =
+  `M ${TRACK_X + TRACK_R} ${TRACK_Y} ` +
+  `H ${TRACK_X + TRACK_W - TRACK_R} ` +
+  `A ${TRACK_R} ${TRACK_R} 0 0 1 ${TRACK_X + TRACK_W - TRACK_R} ${TRACK_Y + TRACK_H} ` +
+  `H ${TRACK_X + TRACK_R} ` +
+  `A ${TRACK_R} ${TRACK_R} 0 0 1 ${TRACK_X + TRACK_R} ${TRACK_Y} Z`;
+
+const toSvgX = (xMm) => TRACK_X + xMm * SVG_PER_MM;
+const toSvgY = (yMm) => TRACK_Y + yMm * SVG_PER_MM;
+
 function App() {
   const [trains, setTrains] = useState([]);
   const [history, setHistory] = useState({});
@@ -203,21 +222,15 @@ function App() {
 
                 <rect width="500" height="300" fill="url(#grid)" />
 
-                <ellipse
-                  cx="250"
-                  cy="150"
-                  rx="179.5"
-                  ry="73.5"
+                <path
+                  d={TRACK_PATH}
                   fill="none"
                   stroke="#475569"
                   strokeWidth="8"
                 />
 
-                <ellipse
-                  cx="250"
-                  cy="150"
-                  rx="179.5"
-                  ry="73.5"
+                <path
+                  d={TRACK_PATH}
                   fill="none"
                   stroke="#cbd5e1"
                   strokeWidth="2"
@@ -242,7 +255,7 @@ function App() {
                       {points.length > 1 && (
                         <polyline
                           points={points
-                            .map(p => `${p.x},${p.y}`)
+                            .map(p => `${toSvgX(p.x)},${toSvgY(p.y)}`)
                             .join(" ")}
                           fill="none"
                           stroke={train.color}
@@ -253,27 +266,27 @@ function App() {
                       )}
 
                       <circle
-                        cx={train.x_mm}
-                        cy={train.y_mm}
-                        r="23"
+                        cx={toSvgX(train.x_mm)}
+                        cy={toSvgY(train.y_mm)}
+                        r="18"
                         fill={train.color}
                         opacity="0.13"
                       />
 
                       <circle
-                        cx={train.x_mm}
-                        cy={train.y_mm}
-                        r="11"
+                        cx={toSvgX(train.x_mm)}
+                        cy={toSvgY(train.y_mm)}
+                        r="7.5"
                         fill={train.color}
                         stroke="#ffffff"
-                        strokeWidth="3"
+                        strokeWidth="2"
                         className="train-marker"
                         onClick={() => setSelected(id)}
                       />
 
                       <text
-                        x={train.x_mm}
-                        y={train.y_mm - 30}
+                        x={toSvgX(train.x_mm)}
+                        y={toSvgY(train.y_mm) - 20}
                         textAnchor="middle"
                         fill={train.color}
                         className="train-label"

@@ -68,15 +68,29 @@ async def update_train(train_id, x, y, color="#38bdf8", frequency_hz=20000):
 
 
 async def simulate_test_train():
-    # Test train circling the track ellipse drawn in the frontend (centre 500,300; radii 300x200)
+    # Test train driving the track centre line (mm, origin at the top-left of
+    # the 1825 x 730 mm stadium: 1095 mm straights, 365 mm radius ends)
+    radius = 365.0
+    straight = 1095.0
+    arc = math.pi * radius
+    perimeter = 2 * straight + 2 * arc
+    speed = 300.0  # mm/s
     start = time.time()
     while True:
-        angle = (time.time() - start) * 0.5
-        await update_train(
-            "train_1",
-            500 + 300 * math.cos(angle),
-            300 + 200 * math.sin(angle),
-        )
+        d = ((time.time() - start) * speed) % perimeter
+        if d < straight:  # top, moving right
+            x, y = radius + d, 0.0
+        elif d < straight + arc:  # right semicircle
+            a = (d - straight) / radius
+            x = radius + straight + radius * math.sin(a)
+            y = radius - radius * math.cos(a)
+        elif d < 2 * straight + arc:  # bottom, moving left
+            x, y = radius + straight - (d - straight - arc), 2 * radius
+        else:  # left semicircle
+            a = (d - 2 * straight - arc) / radius
+            x = radius - radius * math.sin(a)
+            y = radius + radius * math.cos(a)
+        await update_train("train_1", x, y)
         await asyncio.sleep(0.1)
 
 
