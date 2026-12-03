@@ -1,0 +1,183 @@
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib.widgets import Button
+from scipy.signal import butter, sosfilt
+import soundcard as sc
+
+# ============================================================
+# AUDIO DEVICE LIST
+# ============================================================
+
+print("=== INPUT DEVICES ===")
+
+for mic in sc.all_microphones(include_loopback=False):
+    print(f"Name: {mic.name}")
+
+print("\n=== OUTPUT DEVICES ===")
+
+for speaker in sc.all_speakers():
+    print(f"Name: {speaker.name}")
+
+# ============================================================
+# SETTINGS
+# ============================================================
+
+soundcard_name = "Microphone (Corsair HS65 SURROUND)"
+
+Fs = 48000 * 3          # 144 kHz
+frame_size = 2048 * 4   # 8192 samples
+update_rate = 10         # Plot updates per second
+
+f_low = 18000
+f_high = 22000
+
+channels = 1
+
+# ============================================================
+# FIND AUDIO DEVICE
+# ============================================================
+
+mic = sc.get_microphone(id=soundcard_name, include_loopback=False)
+
+print(f"\nUsing: {mic.name}")
+print(f"Requested sample rate: {Fs} Hz")
+
+# ============================================================
+# BANDPASS FILTER
+# ============================================================
+
+sos = butter(
+    4,
+    [f_low, f_high],
+    btype="bandpass",
+    fs=Fs,
+    output="sos"
+)
+filter_state = np.zeros((sos.shape[0], 2))
+
+# ============================================================
+# FIGURE
+# ============================================================
+
+plt.ion()
+
+fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(11, 7))
+fig.canvas.manager.set_window_title("Receiver Coil Monitor")
+
+plt.subplots_adjust(hspace=0.4, bottom=0.15)
+
+# Time axis
+t = np.arange(frame_size) / Fs * 1e6
+
+# Frequency axis
+f = np.fft.rfftfreq(frame_size, 1 / Fs)
+
+# Time plot
+line_time, = ax1.plot(t, np.zeros(frame_size))
+
+ax1.set_xlabel("Time [us]")
+ax1.set_ylabel("Amplitude")
+ax1.set_title("Filtered incoming signal")
+ax1.set_xlim(0, 800)
+ax1.grid(True)
+
+# FFT plot
+line_fft, = ax2.plot(f, np.zeros(len(f)))
+
+ax2.set_xlabel("Frequency [Hz]")
+ax2.set_ylabel("Magnitude")
+ax2.set_title("Filtered frequency spectrum")
+ax2.set_xlim(18000, 22000)
+ax2.grid(True)
+
+# ============================================================
+# STOP BUTTON
+# ============================================================
+
+running = True
+
+def stop(event):
+    global running
+    running = False
+
+button_ax = fig.add_axes([0.05, 0.035, 0.12, 0.055])
+stop_button = Button(button_ax, "STOP")
+stop_button.on_clicked(stop)
+
+# ============================================================
+# MAIN LOOP
+# ============================================================
+
+recording = mic.recorder(samplerate=Fs, channels=channels, blocksize=frame_size)
+recording.__enter__()
+print("\nListening...")
+
+try:
+    last_update = 0
+
+    while running and plt.fignum_exists(fig.number):
+
+        # Read audio
+        x = recording.record(numframes=frame_size)
+        x = x[:, 0]
+
+        # Apply bandpass filter
+        x, filter_state = sosfilt(sos, x, zi=filter_state)
+
+        # Measurements
+        vpp = np.max(x) - np.min(x)
+        vrms = np.sqrt(np.mean(x ** 2))
+
+        # FFT
+        window = np.hanning(len(x))
+        Y = np.fft.rfft(x * window)
+
+        P = np.abs(Y / len(x))
+        P[1:-1] *= 2
+
+        # Dominant frequency inside passband
+        valid = (f >= f_low) & (f <= f_high)
+
+        P_band = np.where(valid, P, 0)
+
+        idx = np.argmax(P_band)
+        peak_freq = f[idx]
+
+        # Update plots at specified rate
+        now = plt.datetime if False else __import__("time").perf_counter()
+
+        if now - last_update >= 1 / update_rate:
+
+            line_time.set_ydata(x)
+            line_fft.set_ydata(P)
+
+            vpp_uv = vpp * 1e6
+            vrms_uv = vrms * 1e6
+
+            ax1.set_title(
+                f"Filtered signal | Vpp: {vpp_uv:.2f} uV | "
+                f"RMS: {vrms_uv:.2f} uV"
+            )
+
+            ax2.set_title(
+                f"19-21 kHz FFT | Peak: {peak_freq:.1f} Hz"
+            )
+
+            ax1.relim()
+            ax1.autoscale_view(scalex=False, scaley=True)
+
+            ax2.relim()
+            ax2.autoscale_view(scalex=False, scaley=True)
+
+            fig.canvas.draw_idle()
+            plt.pause(0.001)
+
+            last_update = now
+
+except KeyboardInterrupt:
+    print("\nStopped by user.")
+
+finally:
+    recording.__exit__(None, None, None)
+    plt.close("all")
+    print("Stopped.")
