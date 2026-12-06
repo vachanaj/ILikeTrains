@@ -12,6 +12,6 @@ socket.onmessage = (event) => {
             );
         });
 
-        updateTrainDisplay(data.trains);
+        // Connect this callback to the dashboard if using this standalone example.
     }
 };

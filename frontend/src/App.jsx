@@ -6,10 +6,11 @@ import {
 } from "lucide-react";
 import "./App.css";
 
-const WS_URL = "ws://localhost:8000/ws";
+const WS_URL = `${location.protocol === "https:" ? "wss" : "ws"}://${location.hostname}:8000/ws`;
 const MAX_HISTORY = 50;
 
-// Layout (mm, origin at the top-left of the main loop's bounding box, y down):
+// Layout geometry below uses the top-left of the main loop's bounding box.
+// Train coordinates use the centre of that box, with x right and y up.
 // - main loop: stadium, 1095 straights, 365 radius ends (1825 x 730)
 // - outer bypass above the top straight, 65 off the main centre line, leaving
 //   and rejoining the loop at the peaks of the two semicircular ends
@@ -34,6 +35,8 @@ const TRACK_Y = (300 - (LOOP_H + BYPASS_OFFSET) * SVG_PER_MM) / 2 + BYPASS_OFFSE
 
 const toSvgX = (xMm) => TRACK_X + xMm * SVG_PER_MM;
 const toSvgY = (yMm) => TRACK_Y + yMm * SVG_PER_MM;
+const positionToSvgX = (xMm) => toSvgX(xMm + LOOP_W / 2);
+const positionToSvgY = (yMm) => toSvgY(LOOP_H / 2 - yMm);
 
 const smooth = (t) => t * t * (3 - 2 * t);
 const polyPath = (pts) =>
@@ -115,8 +118,8 @@ function App() {
           const next = { ...previous };
 
           incoming.forEach(train => {
-            if (!(train.train_id in next)) {
-              next[train.train_id] = true;
+            if (!(train.id in next)) {
+              next[train.id] = true;
             }
           });
 
@@ -124,18 +127,19 @@ function App() {
         });
 
         setSelected(previous =>
-          previous || incoming[0]?.train_id || null
+          previous || incoming[0]?.id || null
         );
 
         setHistory(previous => {
           const next = { ...previous };
 
           incoming.forEach(train => {
-            const old = next[train.train_id] || [];
+            if (!train.valid || train.x == null || train.y == null) return;
+            const old = next[train.id] || [];
 
-            next[train.train_id] = [
+            next[train.id] = [
               ...old,
-              { x: train.x_mm, y: train.y_mm }
+              { x: train.x, y: train.y }
             ].slice(-MAX_HISTORY);
           });
 
@@ -145,6 +149,7 @@ function App() {
 
       socket.onclose = () => {
         setConnected(false);
+        setTrains(previous => previous.map(train => ({ ...train, valid: false })));
         if (!stopped) {
           reconnectTimer = setTimeout(connect, 2000);
         }
@@ -163,7 +168,7 @@ function App() {
   }, []);
 
   const activeTrain = trains.find(
-    train => train.train_id === selected
+    train => train.id === selected
   );
 
   const toggleVisible = (id) => {
@@ -174,7 +179,7 @@ function App() {
   };
 
   const visibleCount = trains.filter(
-    train => visible[train.train_id]
+    train => visible[train.id] && train.x != null && train.y != null
   ).length;
 
   const formatName = (id) =>
@@ -207,8 +212,8 @@ function App() {
             <div className="stat-label">
               <TrainFront size={17} /> DETECTED TRAINS
             </div>
-            <div className="stat-value">{trains.length}</div>
-            <div className="stat-sub">Currently detected</div>
+            <div className="stat-value">{trains.filter(train => train.valid).length}</div>
+            <div className="stat-sub">Currently valid</div>
           </div>
 
           <div className="stat-card">
@@ -249,7 +254,7 @@ function App() {
                 <p>LIVE POSITION VISUALIZATION</p>
               </div>
               <span className="live-tag">
-                <span className="pulse"></span> LIVE
+                <span className="pulse"></span> {trains.some(train => train.simulated) ? "DEMO" : "LIVE"}
               </span>
             </div>
 
@@ -309,17 +314,17 @@ function App() {
                 </text>
 
                 {trains.map(train => {
-                  const id = train.train_id;
+                  const id = train.id;
                   const points = history[id] || [];
 
-                  if (!visible[id]) return null;
+                  if (!visible[id] || train.x == null || train.y == null) return null;
 
                   return (
-                    <g key={id}>
+                    <g key={id} opacity={train.valid ? 1 : 0.4}>
                       {points.length > 1 && (
                         <polyline
                           points={points
-                            .map(p => `${toSvgX(p.x)},${toSvgY(p.y)}`)
+                            .map(p => `${positionToSvgX(p.x)},${positionToSvgY(p.y)}`)
                             .join(" ")}
                           fill="none"
                           stroke={train.color}
@@ -330,16 +335,16 @@ function App() {
                       )}
 
                       <circle
-                        cx={toSvgX(train.x_mm)}
-                        cy={toSvgY(train.y_mm)}
+                        cx={positionToSvgX(train.x)}
+                        cy={positionToSvgY(train.y)}
                         r="18"
                         fill={train.color}
                         opacity="0.13"
                       />
 
                       <circle
-                        cx={toSvgX(train.x_mm)}
-                        cy={toSvgY(train.y_mm)}
+                        cx={positionToSvgX(train.x)}
+                        cy={positionToSvgY(train.y)}
                         r="7.5"
                         fill={train.color}
                         stroke="#ffffff"
@@ -349,8 +354,8 @@ function App() {
                       />
 
                       <text
-                        x={toSvgX(train.x_mm)}
-                        y={toSvgY(train.y_mm) - 20}
+                        x={positionToSvgX(train.x)}
+                        y={positionToSvgY(train.y) - 20}
                         textAnchor="middle"
                         fill={train.color}
                         className="train-label"
@@ -365,7 +370,7 @@ function App() {
 
             <div className="track-footer">
               <span><Crosshair size={14} /> X / Y COORDINATES (mm)</span>
-              <span>SIMULATED TRACK LAYOUT</span>
+              <span>TRACK LAYOUT</span>
             </div>
           </div>
 
@@ -378,7 +383,7 @@ function App() {
               </div>
 
               {trains.map(train => {
-                const id = train.train_id;
+                const id = train.id;
                 const isVisible = !!visible[id];
 
                 return (
@@ -398,7 +403,7 @@ function App() {
                       />
                       <span className="train-name">
                         {formatName(id)}
-                        <small>{train.frequency_hz} Hz</small>
+                        <small>{train.frequency} Hz</small>
                       </span>
                     </button>
 
@@ -435,37 +440,37 @@ function App() {
                       className="train-color large"
                       style={{ background: activeTrain.color }}
                     />
-                    {formatName(activeTrain.train_id)}
+                    {formatName(activeTrain.id)}
                   </div>
 
                   <div className="detail-row">
                     <span>X position</span>
-                    <strong>{activeTrain.x_mm.toFixed(1)} mm</strong>
+                    <strong>{activeTrain.x == null ? "--" : `${activeTrain.x.toFixed(1)} mm`}</strong>
                   </div>
 
                   <div className="detail-row">
                     <span>Y position</span>
-                    <strong>{activeTrain.y_mm.toFixed(1)} mm</strong>
+                    <strong>{activeTrain.y == null ? "--" : `${activeTrain.y.toFixed(1)} mm`}</strong>
                   </div>
 
                   <div className="detail-row">
                     <span>Frequency</span>
-                    <strong>{activeTrain.frequency_hz} Hz</strong>
+                    <strong>{activeTrain.frequency} Hz</strong>
                   </div>
 
                   <div className="detail-row">
-                    <span>Confidence</span>
+                    <span>Signal strength</span>
                     <strong>
-                      {activeTrain.confidence != null
-                        ? `${(activeTrain.confidence * 100).toFixed(0)}%`
+                      {activeTrain.signal_strength != null
+                        ? `${(activeTrain.signal_strength * 100).toFixed(0)}%`
                         : "--"}
                     </strong>
                   </div>
 
                   <div className="detail-row">
                     <span>Status</span>
-                    <strong className="active-text">
-                      {activeTrain.status}
+                    <strong className={activeTrain.valid ? "active-text" : "offline-text"}>
+                      {activeTrain.simulated ? "Simulated" : activeTrain.valid ? "Valid" : "Invalid / stale"}
                     </strong>
                   </div>
                 </div>

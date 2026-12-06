@@ -1,0 +1,37 @@
+{
+  "receivers": [
+    {"id": "rx_1", "x": -912.5, "y": 365},
+    {"id": "rx_2", "x": 87.5, "y": 365},
+    {"id": "rx_3", "x": -912.5, "y": -635},
+    {"id": "rx_4", "x": 87.5, "y": -635}
+  ],
+  "trains": [
+    {
+      "id": "train_1",
+      "frequency": 20000,
+      "noise_floor_voltage": 0.0,
+      "color": "#38bdf8",
+      "calibration": {
+        "rx_1": {"height_mm": 10, "points": [{"distance_mm": 0, "voltage": 1.02}, {"distance_mm": 300, "voltage": 0.05162277660168378}, {"distance_mm": 600, "voltage": 0.024443215873117766}, {"distance_mm": 1500, "voltage": 0.02029433190497245}]},
+        "rx_2": {"height_mm": 10, "points": [{"distance_mm": 0, "voltage": 1.02}, {"distance_mm": 300, "voltage": 0.05162277660168378}, {"distance_mm": 600, "voltage": 0.024443215873117766}, {"distance_mm": 1500, "voltage": 0.02029433190497245}]},
+        "rx_3": {"height_mm": 10, "points": [{"distance_mm": 0, "voltage": 1.02}, {"distance_mm": 300, "voltage": 0.05162277660168378}, {"distance_mm": 600, "voltage": 0.024443215873117766}, {"distance_mm": 1500, "voltage": 0.02029433190497245}]},
+        "rx_4": {"height_mm": 10, "points": [{"distance_mm": 0, "voltage": 1.02}, {"distance_mm": 300, "voltage": 0.05162277660168378}, {"distance_mm": 600, "voltage": 0.024443215873117766}, {"distance_mm": 1500, "voltage": 0.02029433190497245}]}
+      }
+    },
+    {
+      "id": "train_2",
+      "frequency": 21000,
+      "noise_floor_voltage": 0.0,
+      "color": "#f97316",
+      "calibration": {
+        "rx_1": {"height_mm": 10, "points": [{"distance_mm": 0, "voltage": 2.04}, {"distance_mm": 300, "voltage": 0.10324555320336756}, {"distance_mm": 600, "voltage": 0.04888643174623553}, {"distance_mm": 1500, "voltage": 0.0405886638099449}]},
+        "rx_2": {"height_mm": 10, "points": [{"distance_mm": 0, "voltage": 2.04}, {"distance_mm": 300, "voltage": 0.10324555320336756}, {"distance_mm": 600, "voltage": 0.04888643174623553}, {"distance_mm": 1500, "voltage": 0.0405886638099449}]},
+        "rx_3": {"height_mm": 10, "points": [{"distance_mm": 0, "voltage": 2.04}, {"distance_mm": 300, "voltage": 0.10324555320336756}, {"distance_mm": 600, "voltage": 0.04888643174623553}, {"distance_mm": 1500, "voltage": 0.0405886638099449}]},
+        "rx_4": {"height_mm": 10, "points": [{"distance_mm": 0, "voltage": 2.04}, {"distance_mm": 300, "voltage": 0.10324555320336756}, {"distance_mm": 600, "voltage": 0.04888643174623553}, {"distance_mm": 1500, "voltage": 0.0405886638099449}]}
+      }
+    }
+  ],
+  "max_position_error_mm": 50,
+  "loss_scale_mm": 20,
+  "filter_alpha": 0.35
+}
