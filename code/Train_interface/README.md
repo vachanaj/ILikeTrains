@@ -104,6 +104,42 @@ also an assumption, especially if a magnitude-based measurement has a noise
 floor. Readings near the background can cause large distance errors.
 Add trains and receivers in the configuration.
 
+### Collect calibration points
+
+From `code\ocilloscope` (with the dependencies above installed), run:
+
+```cmd
+python Get_config.py
+```
+
+Enter each receiver's x and y coordinates in millimetres. Blank values default
+to zero for testing only; distances are wrong until the real coordinates are
+entered. Select one train, enter its x and y, and keep it stationary with its
+transmitter on for the default 10-second measurement. Turn the other train's
+transmitter off. Repeat at several positions and for each train; enter `q` to
+finish. The script uses the configured devices and the same audio settings and
+frequency extraction as live acquisition. Stop other capture programs first.
+
+Each completed measurement is appended to
+`code\ocilloscope\calibration_measurements.jsonl` (one JSON object per line).
+It includes each receiver's horizontal `distance_mm`, average `voltage`,
+position and device, plus the train position and capture settings. The voltage
+is a **normalized peak amplitude**, not physical volts. A failed or incomplete
+measurement is not saved. Capture windows are averaged independently for each
+stationary receiver; they are not required to be synchronized.
+
+The script does **not** change `config.json`. For each train and receiver,
+replace its synthetic `points` with the corresponding measured
+`distance_mm`/`voltage` pairs from the file. Use at least three distinct
+distances per train/receiver pair, enter the measured `height_mm`, and update
+the receiver coordinates in `config.json` as well. Measurements made with
+placeholder coordinates must be repeated with real coordinates.
+
+Optional: `--duration 15` changes the measurement time; `--config path` selects
+the same configuration used for live capture, and `--output path` selects a
+different JSON Lines file. Keep audio levels and settings the same during
+calibration and live capture.
+
 Set `noise_floor_voltage` inside each train in `config.json` to a finite,
 non-negative voltage in the same units and amplitude convention as the
 measurements. It applies to that train at every receiver: a live reading at or

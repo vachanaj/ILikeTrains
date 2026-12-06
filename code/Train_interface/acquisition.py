@@ -202,7 +202,7 @@ def post_batch(url, batch):
             raise RuntimeError(f"Measurement server returned HTTP {response.status}")
 
 
-def run(config, url, monitor=False):
+def acquisition_settings(config):
     settings = config.get("acquisition", {})
     sample_rate = settings.get("sample_rate_hz", 144000)
     window_ms = settings.get("window_ms", 50)
@@ -215,6 +215,11 @@ def run(config, url, monitor=False):
         raise ValueError("window_ms must be at most 100 ms and max_skew_ms at most window_ms")
     frames = round(sample_rate * window_ms / 1000)
     estimator = ToneEstimator(sample_rate, frames, [train["frequency"] for train in config["trains"]])
+    return sample_rate, estimator, max_skew_ms
+
+
+def run(config, url, monitor=False):
+    sample_rate, estimator, max_skew_ms = acquisition_settings(config)
     devices = select_devices(config["receivers"], input_devices())
     histories = {receiver_id: deque(maxlen=8) for receiver_id in devices}
     lock, stop, failures = threading.Lock(), threading.Event(), queue.Queue()
@@ -229,7 +234,7 @@ def run(config, url, monitor=False):
     ]
     for worker in workers:
         worker.start()
-    logger.info("Capturing %d inputs at requested %d Hz, %g ms windows", len(workers), sample_rate, window_ms)
+    logger.info("Capturing %d inputs at requested %d Hz, %g ms windows", len(workers), sample_rate, estimator.frames / sample_rate * 1000)
     logger.warning("Capture timestamps are estimates; independent audio devices are not hardware-synchronized")
     last_used = {}
     waiting = False
