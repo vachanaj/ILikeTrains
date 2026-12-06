@@ -1,10 +1,56 @@
 # Train positioning
 
-The server accepts **already demodulated voltage amplitudes**, converts them
-using a calibration curve for each train/receiver pair, and estimates 2D
-coordinates in millimetres. It does not read hardware, measure frequency or
-calibrate receivers. The supplied configuration is synthetic, not a measurement.
-No actual train positions can be reported until those parts are supplied.
+The acquisition program reads four audio inputs and estimates the amplitudes
+of the configured train frequencies. The server converts those amplitudes
+using a calibration curve for each train/receiver pair and estimates 2D
+coordinates in millimetres. The supplied calibration is synthetic, not a
+measurement; real positions require measured calibration and hardware checks.
+
+## Quick start (Windows Command Prompt)
+
+Open each terminal in the repository root. Once, install dependencies:
+
+```cmd
+cd /d code\Train_interface
+python -m pip install -r requirements.txt
+cd /d ..\..\frontend
+npm ci
+```
+
+**Test the website with simulated positions:**
+
+```cmd
+cd /d code\Train_interface
+set TRAIN_POSITION_CONFIG=
+set TRAIN_DEMO=1
+python -m uvicorn server:app --port 8000
+```
+
+**Use real measurements instead:** connect the four inputs, check
+`python acquisition.py --list-devices` and `python acquisition.py --monitor`
+from `code\Train_interface` (stop the monitor with Ctrl+C), and update
+`config.json` with measured calibration. Then run these in two separate terminals:
+
+```cmd
+cd /d code\Train_interface
+set TRAIN_DEMO=
+set "TRAIN_POSITION_CONFIG=%CD%\config.json"
+python -m uvicorn server:app --port 8000
+```
+
+```cmd
+cd /d code\Train_interface
+python acquisition.py
+```
+
+For either mode, start the website in another terminal and open the URL shown:
+
+```cmd
+cd /d frontend
+npm run dev
+```
+
+See the sections below for calibration and hardware limitations.
 
 ## Setup
 
@@ -13,6 +59,9 @@ Use Python 3.10 or later on the computer or Raspberry Pi. From this directory:
 ```text
 python -m pip install -r requirements.txt
 ```
+
+On Raspberry Pi/Linux, SoundDevice also needs the system PortAudio library
+(for example, `sudo apt install libportaudio2` on Raspberry Pi OS).
 
 Edit `config.json` or copy it to your own file and replace **all** receiver
 coordinates and calibration curves with measurements. Coordinates must use the
@@ -75,6 +124,70 @@ and verify it against weak train signals across the track. Each train's threshol
 must work across all receivers; a higher threshold can reduce usable range and
 does not guarantee that signals above it are noise-free.
 Restart the backend after changing the configuration.
+
+## Audio acquisition
+
+The configured input names map to `rx_1` through `rx_4`. They must match the
+SoundDevice input names exactly, and each receiver must use a different
+device. Windows uses WASAPI; other systems use PortAudio's default host API.
+Check the names without recording:
+
+```text
+python acquisition.py --list-devices
+```
+
+Update each receiver's `audio_device` if necessary. The default configuration
+requests 48000 samples/s, mono, and 50 ms windows. This rate is supported by
+the four currently configured devices' Windows WASAPI inputs; another setup may
+need a different rate in the `acquisition` section. The requested rate can be
+resampled by the operating system: it does **not** prove that the sound card or its analog input
+actually captures 20–21 kHz. Verify its native sampling rate, input bandwidth,
+and response to both frequencies. Use raw AC input, not a rectified signal.
+
+In a separate terminal, from this directory, view the measurements without
+sending them to the server:
+
+```text
+python acquisition.py --monitor
+```
+
+To send them instead, start the configured backend (not demo mode) and run:
+
+```text
+python acquisition.py
+```
+
+Use `--config path` to select the same configuration as the server, or
+`--server http://host:8000` when the server is on another machine. The program
+captures inputs concurrently, estimates the **peak amplitude** at each
+configured train frequency with overlapping Hann-windowed projections, and
+targets 10 batches per second. It reports errors, discards clipped or visibly
+backlogged windows, and stops if a capture thread fails. Restart it after
+changing the configuration.
+
+The API field is still named `voltage`, but these values are **normalized audio
+peak amplitudes**, not physical volts. For example, 1.0 is approximately full
+scale for a sine wave, subject to the sound device and operating system.
+Collect calibration points and noise thresholds using `--monitor` with the
+same audio levels, gain, channel, sample rate, and processing as live operation;
+the existing example numbers are not a physical calibration. Each train's
+frequency must be accurate enough to fall within the analysis window's
+frequency response. With the default 50 ms window, a 10 Hz frequency offset
+reduces the measured amplitude by about 15%, and a 20 Hz offset by about 50%.
+Check frequency stability during calibration and operation. Check both trains
+operating simultaneously and avoid
+clipping, automatic gain control, noise suppression, and other processing that
+changes amplitude or spectrum.
+
+Each sound card has an independent clock. The blocking capture used here does
+not provide hardware capture timestamps: window times are estimated from read
+completion, and windows are combined only if estimated midpoints differ by at
+most `max_skew_ms` and are fresh. This check **does not guarantee real
+synchronization** or account for all hardware/OS buffering and clock drift.
+Verify alignment and end-to-end rate with the actual devices; synchronized
+multichannel hardware or timestamped capture is needed when this approximation
+is insufficient. If windows cannot be matched, no batch is sent and the server
+marks the last position stale.
 
 The `max_position_error_mm` setting is a threshold on the RMS **range residual**,
 not a guarantee of position accuracy. `loss_scale_mm` controls the robust loss,
@@ -164,5 +277,5 @@ including multiple-train operation, before relying on these positions.
 Install `httpx` in addition to the runtime requirements, then run:
 
 ```text
-python -m unittest -v test_positioning
+python -m unittest -v test_acquisition test_positioning
 ```
