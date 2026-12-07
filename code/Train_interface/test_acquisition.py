@@ -98,6 +98,8 @@ class AcquisitionTests(unittest.TestCase):
         estimator = ToneEstimator(RATE, FRAMES, [20000])
 
         class Recorder:
+            read_available = 0
+
             def __enter__(self):
                 return self
 
@@ -126,6 +128,8 @@ class AcquisitionTests(unittest.TestCase):
         estimator = ToneEstimator(RATE, FRAMES, [20000])
 
         class Recorder:
+            read_available = 0
+
             def __enter__(self):
                 return self
 
@@ -149,6 +153,8 @@ class AcquisitionTests(unittest.TestCase):
         samples = 0.2 * np.cos(2 * np.pi * 20000 * np.arange(FRAMES * 2) / RATE)
 
         class Recorder:
+            read_available = 0
+
             def __enter__(self):
                 self.offset = 0
                 return self
@@ -170,6 +176,42 @@ class AcquisitionTests(unittest.TestCase):
         self.assertEqual(len(histories["rx_1"]), 3)
         for window in histories["rx_1"]:
             self.assertAlmostEqual(window.amplitudes[20000], 0.2, places=5)
+
+    def test_bursty_reads_are_kept_but_stale_backlog_is_dropped(self):
+        stop, lock, failures = threading.Event(), threading.Lock(), queue.Queue()
+        histories = {"rx_1": deque()}
+        estimator = ToneEstimator(RATE, FRAMES, [20000])
+
+        class Recorder:
+            def __enter__(self):
+                self.index = 0
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self, numframes):
+                self.index += 1
+                if self.index == 6:
+                    stop.set()
+                return np.zeros((numframes, 1)), False
+
+            @property
+            def read_available(self):
+                return [0, 1200, 0, 20000, 0, 0][self.index - 1]
+
+        times = [10.0, 10.05, 10.051, 10.076, 10.101, 10.126]
+        with patch("acquisition.sd.InputStream", return_value=Recorder()), \
+             patch("acquisition.time.monotonic", side_effect=times), \
+             patch("acquisition.time.time", side_effect=times), \
+             self.assertLogs("acquisition", level="WARNING") as logs:
+            capture("rx_1", "1", RATE, estimator, histories, lock, threading.Barrier(1), stop, failures)
+        self.assertTrue(failures.empty())
+        self.assertEqual(len(histories["rx_1"]), 3)
+        self.assertAlmostEqual(histories["rx_1"][0].midpoint, 10.05 - 1200 / RATE - 0.025)
+        self.assertAlmostEqual(histories["rx_1"][1].midpoint, 10.051 - 0.025)
+        self.assertAlmostEqual(histories["rx_1"][2].midpoint, 10.126 - 0.025)
+        self.assertEqual(len(logs.output), 1)
 
     def test_synthetic_audio_reaches_position_api(self):
         estimator = ToneEstimator(RATE, FRAMES, [20000, 21000])
@@ -207,6 +249,8 @@ class AcquisitionTests(unittest.TestCase):
 
         def fake_stream(device, **kwargs):
             class Recorder:
+                read_available = 0
+
                 def __enter__(self):
                     self.count = 0
                     return self

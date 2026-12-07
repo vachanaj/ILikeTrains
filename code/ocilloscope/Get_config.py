@@ -136,11 +136,9 @@ def make_record(config, train, train_xy, receivers, started_at, duration, readin
     }
 
 
-def coordinate(prompt, default=None):
+def coordinate(prompt):
     while True:
         text = input(prompt).strip()
-        if not text and default is not None:
-            return default
         try:
             value = float(text)
             if math.isfinite(value):
@@ -166,20 +164,23 @@ def main():
     with args.config.open(encoding="utf-8") as file:
         config = json.load(file)
     acquisition_settings(config)
-    select_devices(config["receivers"], input_devices())
-
-    print("Coordinates are in mm: origin at the track centre, x right, y up.")
-    print("Enter actual receiver positions; blank defaults to 0 for now.")
     receivers = {}
     for receiver in config["receivers"]:
         receiver_id = receiver["id"]
-        x = coordinate(f"{receiver_id} x [0]: ", 0.0)
-        y = coordinate(f"{receiver_id} y [0]: ", 0.0)
+        x, y = receiver.get("x"), receiver.get("y")
+        if any(isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value)
+               for value in (x, y)):
+            raise ValueError(f"{receiver_id}: configure finite numeric x and y coordinates in millimetres")
         receivers[receiver_id] = (x, y)
+    select_devices(config["receivers"], input_devices())
+
+    print("Coordinates are in mm: origin at the track centre, x right, y up.")
+    for receiver_id, (x, y) in receivers.items():
+        print(f"{receiver_id}: ({x:g}, {y:g}) mm")
     if len(set(receivers.values())) < len(receivers):
         print("WARNING: Some receivers share coordinates. Placeholder coordinates give incorrect distances.")
         if input("Type YES to continue with these coordinates: ").strip() != "YES":
-            raise ValueError("Measurement cancelled; enter actual receiver positions before calibrating")
+            raise ValueError("Measurement cancelled; configure actual receiver positions before calibrating")
 
     trains = {train["id"]: train for train in config["trains"]}
     print("Available trains:", ", ".join(f"{train['id']} ({train['frequency']} Hz)" for train in trains.values()))

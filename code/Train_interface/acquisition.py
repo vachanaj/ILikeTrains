@@ -209,25 +209,26 @@ def capture(receiver_id, device_id, sample_rate, estimator, histories, lock, bar
         with recorder:
             sequence = 0
             clipped = False
-            previous_end = None
             backlog = False
             samples = np.empty(0, dtype=np.float32)
             while not stop.is_set():
                 data, overflowed = recorder.read(hop_frames)
+                buffered_frames = recorder.read_available
                 end_monotonic, end_time = time.monotonic(), time.time()
                 if overflowed:
                     raise RuntimeError(f"{receiver_id}: audio input overflow; capture data was lost")
-                too_fast = previous_end is not None and end_monotonic - previous_end < hop_frames / sample_rate / 2
-                previous_end = end_monotonic
-                if too_fast:
+                buffered_seconds = buffered_frames / sample_rate
+                if buffered_seconds + estimator.frames / sample_rate / 2 > MAX_WINDOW_AGE:
                     samples = np.empty(0, dtype=np.float32)
                     if not backlog:
-                        logger.warning("%s: possible buffered audio; dropping windows until capture catches up", receiver_id)
+                        logger.warning("%s: buffered audio is too old; dropping windows until capture catches up", receiver_id)
                     backlog = True
                     continue
                 if backlog:
                     logger.info("%s: capture caught up", receiver_id)
                     backlog = False
+                end_monotonic -= buffered_seconds
+                end_time -= buffered_seconds
                 if data.shape != (hop_frames, 1) or not np.isfinite(data).all():
                     raise ValueError(f"{receiver_id}: invalid audio data")
                 samples = np.concatenate((samples, data[:, 0]))[-estimator.frames:]

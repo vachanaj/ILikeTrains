@@ -13,7 +13,7 @@ from acquisition import AudioDevice, Window  # pyright: ignore[reportMissingImpo
 
 CONFIG = {
     "receivers": [
-        {"id": f"rx_{i}", "audio_device": f"device_{i}"}
+        {"id": f"rx_{i}", "audio_device": f"device_{i}", "x": (i - 1) * 3, "y": (i - 1) * 4}
         for i in range(1, 5)
     ],
     "trains": [
@@ -29,6 +29,8 @@ class CalibrationTests(unittest.TestCase):
     def test_averages_each_receiver_at_selected_frequency(self):
         def fake_stream(device, samplerate, **kwargs):
             class Recorder:
+                read_available = 0
+
                 def __enter__(self):
                     self.offset = 0
                     return self
@@ -76,15 +78,29 @@ class CalibrationTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "insufficient valid audio"):
                 Get_config.measure(CONFIG, 20000, 0.3)
 
-    def test_zero_receiver_defaults_require_confirmation(self):
+    def test_duplicate_receiver_coordinates_require_confirmation(self):
+        config = {**CONFIG, "receivers": [{**receiver, "x": 0, "y": 0} for receiver in CONFIG["receivers"]]}
         with tempfile.TemporaryDirectory() as directory:
             config_path = Path(directory) / "config.json"
-            config_path.write_text(json.dumps(CONFIG), encoding="utf-8")
+            config_path.write_text(json.dumps(config), encoding="utf-8")
             args = ["Get_config.py", "--config", str(config_path)]
-            with patch("sys.argv", args), patch("builtins.input", side_effect=[""] * 9), \
+            with patch("sys.argv", args), patch("builtins.input", return_value=""), \
                  patch("Get_config.input_devices", return_value=DEVICES):
                 with self.assertRaisesRegex(ValueError, "actual receiver positions"):
                     Get_config.main()
+
+    def test_invalid_receiver_coordinates_are_rejected_before_capture(self):
+        for value in (None, float("nan"), True, "3"):
+            with self.subTest(value=value), tempfile.TemporaryDirectory() as directory:
+                config = {**CONFIG, "receivers": [{**receiver} for receiver in CONFIG["receivers"]]}
+                config["receivers"][0]["x"] = value
+                config_path = Path(directory) / "config.json"
+                config_path.write_text(json.dumps(config), encoding="utf-8")
+                with patch("sys.argv", ["Get_config.py", "--config", str(config_path)]), \
+                     patch("Get_config.input_devices") as input_devices:
+                    with self.assertRaisesRegex(ValueError, "rx_1.*finite numeric x and y"):
+                        Get_config.main()
+                    input_devices.assert_not_called()
 
     def test_interactive_runs_append_points_without_changing_config(self):
         readings = {f"rx_{i}": {"voltage": i * 0.1, "windows": 350} for i in range(1, 5)}
@@ -93,8 +109,7 @@ class CalibrationTests(unittest.TestCase):
             output_path = Path(directory) / "measurements.jsonl"
             config_path.write_text(json.dumps(CONFIG), encoding="utf-8")
             original = config_path.read_text(encoding="utf-8")
-            inputs = ["0", "0", "3", "4", "6", "8", "9", "12",
-                      "train_1", "3", "4", "", "train_2", "6", "8", "", "q"]
+            inputs = ["train_1", "3", "4", "", "train_2", "6", "8", "", "q"]
             args = ["Get_config.py", "--config", str(config_path), "--output", str(output_path)]
             with patch("sys.argv", args), patch("builtins.input", side_effect=inputs), \
                  patch("Get_config.input_devices", return_value=DEVICES), \
@@ -104,6 +119,8 @@ class CalibrationTests(unittest.TestCase):
             self.assertEqual(len(records), 2)
             self.assertEqual(records[0]["receivers"]["rx_1"]["distance_mm"], 5)
             self.assertEqual(records[0]["receivers"]["rx_2"]["distance_mm"], 0)
+            self.assertEqual(records[0]["receivers"]["rx_2"]["x_mm"], 3)
+            self.assertEqual(records[0]["receivers"]["rx_2"]["y_mm"], 4)
             self.assertEqual(records[1]["train_id"], "train_2")
             self.assertEqual(records[1]["receivers"]["rx_1"]["voltage"], 0.1)
             self.assertEqual(config_path.read_text(encoding="utf-8"), original)

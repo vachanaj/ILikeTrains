@@ -106,15 +106,15 @@ Add trains and receivers in the configuration.
 
 ### Collect calibration points
 
-From `code\ocilloscope` (with the dependencies above installed), run:
+First set each receiver's measured `x` and `y` coordinates in `config.json`,
+in millimetres. From `code\ocilloscope` (with the dependencies above installed), run:
 
 ```cmd
 python Get_config.py
 ```
 
-Enter each receiver's x and y coordinates in millimetres. Blank values default
-to zero for testing only; distances are wrong until the real coordinates are
-entered. Select one train, enter its x and y, and keep it stationary with its
+The script displays the configured receiver coordinates. Select one train,
+enter its x and y, and keep it stationary with its
 transmitter on for the default 10-second measurement. Turn the other train's
 transmitter off. Repeat at several positions and for each train; enter `q` to
 finish. The script uses the configured devices and the same audio settings and
@@ -131,14 +131,46 @@ stationary receiver; they are not required to be synchronized.
 The script does **not** change `config.json`. For each train and receiver,
 replace its synthetic `points` with the corresponding measured
 `distance_mm`/`voltage` pairs from the file. Use at least three distinct
-distances per train/receiver pair, enter the measured `height_mm`, and update
-the receiver coordinates in `config.json` as well. Measurements made with
+distances per train/receiver pair and enter the measured `height_mm`. Measurements made with
 placeholder coordinates must be repeated with real coordinates.
 
 Optional: `--duration 15` changes the measurement time; `--config path` selects
 the same configuration used for live capture, and `--output path` selects a
 different JSON Lines file. Keep audio levels and settings the same during
 calibration and live capture.
+
+### Plot calibration measurements
+
+From `code\ocilloscope`, run `python plot_calibration.py` to see measured
+amplitude versus distance, with receiver colors overlaid for each train and
+frequency. Dashed lines show inverse-cube fits; a second plot shows their
+residuals. Fits use each receiver's `height_mm` from `config.json`. Repeated points are all shown.
+If there are too few distinct distances or the fit is unsuitable, the raw
+points remain visible and the reason is printed in the console.
+In JSON Lines files, prefix a line with `//` to exclude it from the plot.
+
+The residual RMS is **in-sample**, not an independent estimate of position or
+distance accuracy. Heights in the supplied configuration are synthetic; use
+measured heights and evaluate accuracy on separate measurements. The amplitude
+is normalized, not physical volts. Keep audio settings consistent across
+measurements.
+
+Use `python plot_calibration.py --save calibration.png` to save instead of
+opening a window. An optional first argument selects a different JSON Lines
+file or JSON array of records; `--config path` selects a different configuration.
+
+### Live receiver oscilloscope
+
+From `code\ocilloscope`, run `python Ocilloscope` to display a waveform and FFT
+for every configured receiver. It uses the same input mapping, sample rate
+and window length as acquisition; stop other capture programs first. The FFT
+shows normalized peak amplitude, not physical volts. A clipped input is marked
+in its waveform title. Press STOP or close the window to stop.
+
+The default FFT range is 18–22 kHz. Use `--min-frequency` and `--max-frequency`
+to change it, and optionally `--bandpass` to filter that range. `--config path`
+selects another configuration. The requested sample rate does not prove that
+the hardware captures those frequencies; verify the input bandwidth.
 
 Set `noise_floor_voltage` inside each train in `config.json` to a finite,
 non-negative voltage in the same units and amplitude convention as the
@@ -230,8 +262,9 @@ changes amplitude or spectrum.
 
 Each sound card has an independent clock. The blocking capture used here does
 not provide hardware capture timestamps: window times are estimated from read
-completion, and windows are combined only if estimated midpoints differ by at
-most `max_skew_ms` and are fresh. This check **does not guarantee real
+completion and the reported queued frames. Windows are combined only if their
+estimated midpoints differ by at most `max_skew_ms` and are fresh. This check
+**does not guarantee real
 synchronization** or account for all hardware/OS buffering and clock drift.
 Verify alignment and end-to-end rate with the actual devices; synchronized
 multichannel hardware or timestamped capture is needed when this approximation
