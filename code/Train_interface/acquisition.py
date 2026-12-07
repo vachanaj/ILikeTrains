@@ -2,6 +2,7 @@
 
 import argparse
 from collections import deque
+import ctypes
 from dataclasses import dataclass
 import json
 import logging
@@ -9,6 +10,7 @@ import math
 from pathlib import Path
 import platform
 import queue
+import subprocess
 import threading
 import time
 from urllib.error import HTTPError, URLError
@@ -35,6 +37,64 @@ class Window:
 class AudioDevice:
     name: str
     id: int
+    location: str | None = None
+
+
+def wasapi_endpoint_id(device_id):
+    try:
+        portaudio = ctypes.CDLL(sd._libname)
+        get_device = portaudio.PaWasapi_GetIMMDevice
+    except (OSError, AttributeError) as exc:
+        raise RuntimeError("PortAudio does not expose WASAPI endpoint IDs") from exc
+    get_device.argtypes = [ctypes.c_int, ctypes.POINTER(ctypes.c_void_p)]
+    get_device.restype = ctypes.c_int
+    device = ctypes.c_void_p()
+    result = get_device(device_id, ctypes.byref(device))
+    if result != 0 or not device.value:
+        raise RuntimeError(f"Cannot get WASAPI endpoint for audio device {device_id} (PortAudio error {result})")
+    vtable = ctypes.cast(device, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p))).contents
+    get_id = ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p))(vtable[5])
+    endpoint = ctypes.c_void_p()
+    result = get_id(device, ctypes.byref(endpoint))
+    if result < 0 or not endpoint.value:
+        raise RuntimeError(f"Cannot get endpoint ID for audio device {device_id} (HRESULT {result:#x})")
+    try:
+        return ctypes.wstring_at(endpoint)
+    finally:
+        free = ctypes.windll.ole32.CoTaskMemFree
+        free.argtypes = [ctypes.c_void_p]
+        free(endpoint)
+
+
+def windows_device_locations(endpoint_ids):
+    script = r"""
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$ids = ConvertFrom-Json -InputObject ([Console]::In.ReadToEnd())
+$locations = @{}
+foreach ($id in $ids) {
+    $instance = 'SWD\MMDEVAPI\' + $id
+    $properties = @(Get-PnpDeviceProperty -InstanceId $instance)
+    $parent = ($properties | Where-Object KeyName -eq 'DEVPKEY_Device_Parent').Data
+    $location = $null
+    if ($parent) {
+        $parentProperties = @(Get-PnpDeviceProperty -InstanceId $parent)
+        $location = ($parentProperties | Where-Object KeyName -eq 'DEVPKEY_Device_LocationInfo').Data
+    }
+    $locations[$id] = $location
+}
+ConvertTo-Json -InputObject $locations -Compress
+"""
+    try:
+        result = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
+            input=json.dumps(endpoint_ids), text=True, encoding="utf-8",
+            capture_output=True, check=True,
+        )
+    except (OSError, subprocess.CalledProcessError) as exc:
+        detail = exc.stderr.strip() if isinstance(exc, subprocess.CalledProcessError) and exc.stderr else str(exc)
+        raise RuntimeError(f"Cannot query Windows audio device locations: {detail}") from exc
+    return json.loads(result.stdout)
 
 
 def input_devices():
@@ -46,11 +106,19 @@ def input_devices():
         hostapi = matches[0]
     else:
         hostapi = sd.default.hostapi
-    return [
+    devices = [
         AudioDevice(device["name"], index)
         for index, device in enumerate(sd.query_devices())
         if device["hostapi"] == hostapi and device["max_input_channels"] > 0
     ]
+    if platform.system() == "Windows" and devices:
+        endpoint_ids = [wasapi_endpoint_id(device.id) for device in devices]
+        locations = windows_device_locations(endpoint_ids)
+        devices = [
+            AudioDevice(device.name, device.id, locations[endpoint_id])
+            for device, endpoint_id in zip(devices, endpoint_ids)
+        ]
+    return devices
 
 
 class ToneEstimator:
@@ -86,12 +154,19 @@ def select_devices(receivers, microphones):
     selected = {}
     seen_devices = set()
     for receiver in receivers:
-        receiver_id, name = receiver["id"], receiver.get("audio_device")
-        if not receiver_id or receiver_id in selected or not isinstance(name, str) or not name:
-            raise ValueError("Each receiver needs a unique ID and an audio_device name")
-        matches = [mic for mic in microphones if mic.name == name]
+        receiver_id = receiver["id"]
+        location, name = receiver.get("audio_location"), receiver.get("audio_device")
+        if not receiver_id or receiver_id in selected:
+            raise ValueError("Each receiver needs a unique ID")
+        if (location is None) == (name is None):
+            raise ValueError(f"{receiver_id}: specify exactly one of audio_location or audio_device")
+        value = location if location is not None else name
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"{receiver_id}: audio location or device name must be a non-empty string")
+        matches = [mic for mic in microphones if (mic.location if location is not None else mic.name) == value]
         if len(matches) != 1:
-            raise ValueError(f"{receiver_id}: expected one microphone named {name!r}, found {len(matches)}; use --list-devices")
+            kind = "at location" if location is not None else "named"
+            raise ValueError(f"{receiver_id}: expected one microphone {kind} {value!r}, found {len(matches)}; use --list-devices")
         device_id = matches[0].id
         if device_id in seen_devices:
             raise ValueError(f"{receiver_id}: the same audio device is assigned to multiple receivers")
@@ -303,7 +378,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=Path(__file__).with_name("config.json"))
     parser.add_argument("--server", default="http://127.0.0.1:8000", help="Base URL of the positioning server")
-    parser.add_argument("--list-devices", action="store_true", help="List audio input names and exit")
+    parser.add_argument("--list-devices", action="store_true", help="List audio inputs and locations and exit")
     parser.add_argument("--monitor", action="store_true", help="Display measured amplitudes without sending them")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
@@ -312,7 +387,7 @@ def main():
         if not microphones:
             logger.warning("No audio input devices found")
         for microphone in microphones:
-            print(microphone.name)
+            print(f"{microphone.id}: {microphone.name} | location: {microphone.location or 'unavailable'}")
         return
     with args.config.open(encoding="utf-8") as file:
         config = json.load(file)

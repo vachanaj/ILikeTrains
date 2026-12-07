@@ -163,16 +163,29 @@ Restart the backend after changing the configuration.
 
 ## Audio acquisition
 
-The configured input names map to `rx_1` through `rx_4`. They must match the
-SoundDevice input names exactly, and each receiver must use a different
-device. Windows uses WASAPI; other systems use PortAudio's default host API.
-Check the names without recording:
+On Windows, the configured `audio_location` values map USB ports to `rx_1`
+through `rx_4`. Each value must exactly match the Location shown on the sound
+device in Device Manager, and each receiver must resolve to one distinct WASAPI
+input. Connect the receivers to their assigned ports and check the mapping
+without recording:
 
 ```text
 python acquisition.py --list-devices
 ```
 
-Update each receiver's `audio_device` if necessary. The default configuration
+Names and PortAudio indices can change; the location depends on the USB
+topology, so changing hubs or ports may require updating `audio_location`.
+Missing or ambiguous locations stop acquisition rather than guessing. Windows
+PowerShell and its PnpDevice commands must be available. The list also shows
+inputs without a location as `unavailable`.
+
+For existing configurations or non-Windows systems, an `audio_device` name
+can be used instead of `audio_location`; it must match the SoundDevice name
+exactly. Specify only one of these fields per receiver. Location-based
+selection is Windows-only; other systems use PortAudio's default host API and
+must configure names.
+
+The default configuration
 requests 48000 samples/s, mono, and 50 ms windows. This rate is supported by
 the four currently configured devices' Windows WASAPI inputs; another setup may
 need a different rate in the `acquisition` section. The requested rate can be

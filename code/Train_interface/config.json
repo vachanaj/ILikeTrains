@@ -1,9 +1,9 @@
 {
   "receivers": [
-    {"id": "rx_1", "x": -912.5, "y": 365, "audio_device": "Headset Microphone (Corsair HS60 PRO Surround USB Sound Adapter)"},
-    {"id": "rx_2", "x": 87.5, "y": 365, "audio_device": "Microphone (2- Corsair HS65 SURROUND)"},
-    {"id": "rx_3", "x": -912.5, "y": -635, "audio_device": "Microphone (3- Corsair HS65 SURROUND)"},
-    {"id": "rx_4", "x": 87.5, "y": -635, "audio_device": "Headset Microphone (4- Corsair HS60 PRO Surround USB Sound Adapter)"}
+    {"id": "rx_1", "x": -912.5, "y": 365, "audio_location": "0003.0000.0003.001.002.000.000.000.000"},
+    {"id": "rx_2", "x": 87.5, "y": 365, "audio_location": "0003.0000.0003.001.003.000.000.000.000"},
+    {"id": "rx_3", "x": -912.5, "y": -635, "audio_location": "0003.0000.0003.001.004.004.000.000.000"},
+    {"id": "rx_4", "x": 87.5, "y": -635, "audio_location": "0003.0000.0003.001.004.003.000.000.000"}
   ],
   "trains": [
     {

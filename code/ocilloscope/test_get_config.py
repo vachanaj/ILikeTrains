@@ -108,6 +108,15 @@ class CalibrationTests(unittest.TestCase):
             self.assertEqual(records[1]["receivers"]["rx_1"]["voltage"], 0.1)
             self.assertEqual(config_path.read_text(encoding="utf-8"), original)
 
+    def test_record_preserves_configured_audio_location(self):
+        config = {**CONFIG, "receivers": [{"id": "rx_1", "audio_location": "port1"}]}
+        record = Get_config.make_record(
+            config, config["trains"][0], (0, 0), {"rx_1": (0, 0)},
+            "2026-01-01T00:00:00+00:00", 1, {"rx_1": {"voltage": 0.2, "windows": 10}},
+        )
+        self.assertEqual(record["receivers"]["rx_1"]["audio_location"], "port1")
+        self.assertNotIn("audio_device", record["receivers"]["rx_1"])
+
 
 if __name__ == "__main__":
     unittest.main()

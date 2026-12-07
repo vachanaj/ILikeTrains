@@ -20,9 +20,10 @@ FRAMES = 7200
 
 
 class Microphone:
-    def __init__(self, name, device_id):
+    def __init__(self, name, device_id, location=None):
         self.name = name
         self.id = device_id
+        self.location = location
 
 
 class AcquisitionTests(unittest.TestCase):
@@ -51,6 +52,19 @@ class AcquisitionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             select_devices(receivers, [Microphone("one", "1"), Microphone("two", "1")])
 
+    def test_selects_devices_by_location_regardless_of_name_or_order(self):
+        receivers = [{"id": "rx_1", "audio_location": "port1"}, {"id": "rx_2", "audio_location": "port2"}]
+        microphones = [Microphone("same name", 5, "port2"), Microphone("same name", 3, "port1")]
+        self.assertEqual(select_devices(receivers, microphones), {"rx_1": 3, "rx_2": 5})
+        with self.assertRaisesRegex(ValueError, "found 0"):
+            select_devices(receivers, microphones[:1])
+        with self.assertRaisesRegex(ValueError, "found 2"):
+            select_devices(receivers, microphones + [Microphone("renamed", 7, "port1")])
+        with self.assertRaisesRegex(ValueError, "same audio device"):
+            select_devices(receivers, [Microphone("a", 3, "port1"), Microphone("b", 3, "port2")])
+        with self.assertRaisesRegex(ValueError, "exactly one"):
+            select_devices([{"id": "rx_1", "audio_location": "port1", "audio_device": "same name"}], microphones)
+
     def test_windows_uses_wasapi_inputs_only(self):
         hosts = [{"name": "MME"}, {"name": "Windows WASAPI"}]
         devices = [
@@ -60,9 +74,12 @@ class AcquisitionTests(unittest.TestCase):
         ]
         with patch("acquisition.platform.system", return_value="Windows"), \
              patch("acquisition.sd.query_hostapis", return_value=hosts), \
-             patch("acquisition.sd.query_devices", return_value=devices):
+             patch("acquisition.sd.query_devices", return_value=devices), \
+             patch("acquisition.wasapi_endpoint_id", return_value="endpoint") as endpoint, \
+             patch("acquisition.windows_device_locations", return_value={"endpoint": "port1"}):
             found = input_devices()
-        self.assertEqual([(device.name, device.id) for device in found], [("mic", 1)])
+        endpoint.assert_called_once_with(1)
+        self.assertEqual([(device.name, device.id, device.location) for device in found], [("mic", 1, "port1")])
 
     def test_selects_fresh_matching_windows_without_reusing(self):
         first = Window(3, 9.95, 100.0, {20000: 0.2})

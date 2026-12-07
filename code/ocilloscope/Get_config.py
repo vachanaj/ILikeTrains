@@ -108,7 +108,11 @@ def measure(config, frequency, duration):
 def make_record(config, train, train_xy, receivers, started_at, duration, readings):
     x, y = train_xy
     sample_rate, estimator, _ = acquisition_settings(config)
-    device_names = {receiver["id"]: receiver["audio_device"] for receiver in config["receivers"]}
+    devices = {
+        receiver["id"]: ({"audio_location": receiver["audio_location"]}
+                         if "audio_location" in receiver else {"audio_device": receiver["audio_device"]})
+        for receiver in config["receivers"]
+    }
     return {
         "started_at_utc": started_at,
         "duration_seconds": duration,
@@ -122,7 +126,7 @@ def make_record(config, train, train_xy, receivers, started_at, duration, readin
             receiver_id: {
                 "x_mm": rx,
                 "y_mm": ry,
-                "audio_device": device_names[receiver_id],
+                **devices[receiver_id],
                 "distance_mm": math.hypot(x - rx, y - ry),
                 "voltage": readings[receiver_id]["voltage"],
                 "windows": readings[receiver_id]["windows"],
@@ -149,7 +153,7 @@ def coordinate(prompt, default=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=TRAIN_INTERFACE / "config.json",
-                        help="Positioning configuration (device names, train frequencies and audio settings)")
+                        help="Positioning configuration (audio inputs, train frequencies and audio settings)")
     parser.add_argument("--output", type=Path, default=Path(__file__).with_name("calibration_measurements.jsonl"),
                         help="Append measurements to this JSON Lines file")
     parser.add_argument("--duration", type=float, default=10.0, help="Seconds to measure per position (default: 10)")
