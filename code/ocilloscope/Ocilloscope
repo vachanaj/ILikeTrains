@@ -1,0 +1,156 @@
+"""Display live waveforms and FFTs for the configured receiver inputs."""
+
+import argparse
+from contextlib import ExitStack
+import json
+from pathlib import Path
+import queue
+import sys
+import threading
+import time
+
+import matplotlib.pyplot as plt
+from matplotlib.widgets import Button
+import numpy as np
+from scipy.signal import butter, sosfilt
+import sounddevice as sd
+
+TRAIN_INTERFACE = Path(__file__).resolve().parent.parent / "Train_interface"
+sys.path.insert(0, str(TRAIN_INTERFACE))
+
+from acquisition import acquisition_settings, input_devices, select_devices  # pyright: ignore[reportMissingImports]
+
+
+def spectrum(samples, window):
+    """Return one-sided normalized peak amplitudes for a Hann-windowed signal."""
+    amplitudes = np.abs(np.fft.rfft(samples * window)) * (2 / window.sum())
+    amplitudes[0] /= 2
+    if len(samples) % 2 == 0:
+        amplitudes[-1] /= 2
+    return amplitudes
+
+
+def make_callback(receiver_id, frame_size, snapshots, lock, failures, stopped, sos):
+    filter_state = np.zeros((sos.shape[0], 2)) if sos is not None else None
+
+    def callback(indata, frames, time_info, status):
+        nonlocal filter_state
+        if stopped.is_set():
+            return
+        try:
+            if status:
+                raise RuntimeError(f"audio stream status: {status}")
+            if frames != frame_size or indata.shape != (frame_size, 1) or not np.isfinite(indata).all():
+                raise ValueError("invalid audio data")
+            samples = indata[:, 0].copy()
+            clipped = np.max(np.abs(samples)) >= 0.999
+            if sos is not None:
+                samples, filter_state = sosfilt(sos, samples, zi=filter_state)
+            with lock:
+                snapshots[receiver_id] = (samples, clipped, time.monotonic())
+        except Exception as exc:
+            failures.put((receiver_id, exc))
+            stopped.set()
+
+    return callback
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--config", type=Path, default=TRAIN_INTERFACE / "config.json",
+                        help="Configuration containing receiver inputs and audio settings")
+    parser.add_argument("--min-frequency", type=float, default=20800, help="FFT display lower bound in Hz")
+    parser.add_argument("--max-frequency", type=float, default=21200, help="FFT display upper bound in Hz")
+    parser.add_argument("--bandpass", action="store_true", help="Apply a bandpass filter over the displayed frequency range")
+    args = parser.parse_args()
+    with args.config.open(encoding="utf-8") as file:
+        config = json.load(file)
+    sample_rate, estimator, _ = acquisition_settings(config)
+    if not (np.isfinite(args.min_frequency) and np.isfinite(args.max_frequency)
+            and 0 <= args.min_frequency < args.max_frequency <= sample_rate / 2):
+        parser.error("frequency bounds must be finite and satisfy 0 <= min < max <= Nyquist")
+    if args.bandpass and (args.min_frequency == 0 or args.max_frequency == sample_rate / 2):
+        parser.error("bandpass bounds must be strictly between 0 and Nyquist")
+    devices = select_devices(config["receivers"], input_devices())
+    frame_size = estimator.frames
+    window = np.hanning(frame_size)
+    frequencies = np.fft.rfftfreq(frame_size, 1 / sample_rate)
+    in_band = (frequencies >= args.min_frequency) & (frequencies <= args.max_frequency)
+    if not np.any(in_band):
+        parser.error("the selected frequency range contains no FFT bins")
+    sos = butter(4, [args.min_frequency, args.max_frequency], btype="bandpass",
+                 fs=sample_rate, output="sos") if args.bandpass else None
+
+    figure, axes = plt.subplots(len(devices), 2, figsize=(12, max(4, 3 * len(devices))),
+                                squeeze=False, layout="constrained")
+    figure.set_layout_engine("constrained", rect=(0, 0, 1, 0.95))
+    figure.canvas.manager.set_window_title("Receiver Coil Monitor")
+    stop_button = Button(figure.add_axes([0.88, 0.96, 0.1, 0.03]), "STOP")
+    stop_button.on_clicked(lambda event: plt.close(figure))
+    times = np.arange(frame_size) / sample_rate * 1e6
+    plots = {}
+    for row, receiver_id in enumerate(devices):
+        time_axis, fft_axis = axes[row]
+        time_line, = time_axis.plot(times, np.zeros(frame_size))
+        fft_line, = fft_axis.plot(frequencies[in_band], np.zeros(np.count_nonzero(in_band)))
+        time_axis.set(title=f"{receiver_id}: waiting for audio", xlabel="Time (µs)",
+                      ylabel="Normalized amplitude", xlim=(0, min(800, times[-1])))
+        fft_axis.set(title=f"{receiver_id}: FFT", xlabel="Frequency (Hz)",
+                     ylabel="Normalized peak amplitude", xlim=(args.min_frequency, args.max_frequency))
+        time_axis.grid(True)
+        fft_axis.grid(True)
+        plots[receiver_id] = (time_axis, fft_axis, time_line, fft_line)
+
+    snapshots = {}
+    lock, failures, stopped = threading.Lock(), queue.Queue(), threading.Event()
+
+    def update():
+        if not failures.empty():
+            plt.close(figure)
+            return
+        with lock:
+            latest = snapshots.copy()
+        for receiver_id, (time_axis, fft_axis, time_line, fft_line) in plots.items():
+            snapshot = latest.get(receiver_id)
+            if snapshot is None or time.monotonic() - snapshot[2] > 1:
+                time_axis.set_title(f"{receiver_id}: waiting for fresh audio")
+                time_line.set_ydata(np.full(frame_size, np.nan))
+                fft_line.set_ydata(np.full(np.count_nonzero(in_band), np.nan))
+                continue
+            samples, clipped, _ = snapshot
+            amplitudes = spectrum(samples, window)
+            band_amplitudes = amplitudes[in_band]
+            peak = frequencies[in_band][np.argmax(band_amplitudes)]
+            time_line.set_ydata(samples)
+            fft_line.set_ydata(band_amplitudes)
+            time_axis.set_title(f"{receiver_id}: waveform" + (" (CLIPPED)" if clipped else ""))
+            fft_axis.set_title(f"{receiver_id}: FFT | peak {peak:.1f} Hz")
+            for axis in (time_axis, fft_axis):
+                axis.relim()
+                axis.autoscale_view(scalex=False, scaley=True)
+        figure.canvas.draw_idle()
+
+    timer = figure.canvas.new_timer(interval=100)
+    timer.add_callback(update)
+    try:
+        with ExitStack() as streams:
+            for receiver_id, device_id in devices.items():
+                callback = make_callback(receiver_id, frame_size, snapshots, lock, failures, stopped, sos)
+                streams.enter_context(sd.InputStream(
+                    device=device_id, samplerate=sample_rate, channels=1, dtype="float32",
+                    blocksize=frame_size, callback=callback,
+                ))
+            print(f"Monitoring {len(devices)} receivers at requested {sample_rate} Hz. Press STOP or close the window.")
+            timer.start()
+            plt.show()
+    finally:
+        stopped.set()
+        timer.stop()
+        plt.close(figure)
+    if not failures.empty():
+        receiver_id, exc = failures.get_nowait()
+        raise RuntimeError(f"{receiver_id}: audio capture failed: {exc}") from exc
+
+
+if __name__ == "__main__":
+    main()
