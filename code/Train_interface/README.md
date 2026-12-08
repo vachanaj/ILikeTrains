@@ -3,8 +3,8 @@
 The acquisition program reads four audio inputs and estimates the amplitudes
 of the configured train frequencies. The server converts those amplitudes
 using a calibration curve for each train/receiver pair and estimates 2D
-coordinates in millimetres. The supplied calibration is synthetic, not a
-measurement; real positions require measured calibration and hardware checks.
+coordinates in millimetres. The configured coil heights are placeholders;
+real positions require measured heights and independent hardware checks.
 
 ## Quick start (Windows Command Prompt)
 
@@ -29,7 +29,7 @@ python -m uvicorn server:app --port 8000
 **Use real measurements instead:** connect the four inputs, check
 `python acquisition.py --list-devices` and `python acquisition.py --monitor`
 from `code\Train_interface` (stop the monitor with Ctrl+C), and update
-`config.json` with measured calibration. Then run these in two separate terminals:
+`config.json` with measured coordinates and coil heights. Then run these in two separate terminals:
 
 ```cmd
 cd /d code\Train_interface
@@ -63,8 +63,8 @@ python -m pip install -r requirements.txt
 On Raspberry Pi/Linux, SoundDevice also needs the system PortAudio library
 (for example, `sudo apt install libportaudio2` on Raspberry Pi OS).
 
-Edit `config.json` or copy it to your own file and replace **all** receiver
-coordinates and calibration curves with measurements. Coordinates must use the
+Edit `config.json` or copy it to your own file and verify **all** receiver
+coordinates and coil heights. Coordinates must use the
 same origin and orientation as the dashboard: the centre of the main loop is
 `(0, 0)`, in millimetres, with x increasing right and y increasing up. The
 main loop spans x = -912.5 to 912.5 and y = -365 to 365 mm; the bypass extends
@@ -76,20 +76,31 @@ not change.
 Each train has a unique positive integer frequency in Hz, and a separate curve
 for every receiver used with it. Each curve is an object containing:
 
-- `height_mm`: the measured, strictly positive vertical separation between
+- `height_mm`: the measured, non-negative vertical separation between
   the two coil centres in their normal operating positions.
-- `points`: at least three **distinct horizontal distances**, each with
-  `distance_mm` and its measured `voltage`. Repeated measurements at a distance
-  are allowed. Distances and voltages must be finite and non-negative.
+- Calibration points: at least three **distinct horizontal distances**, each
+  with `distance_mm` and its measured `voltage`. Repeated measurements at a
+  distance are allowed. Distances and voltages must be finite and non-negative.
 
-The previous format (a list of points directly under each receiver) must be
-updated to this object format. See the configuration file for the new structure;
-its heights and readings are synthetic.
+The configured `calibration_measurements` path points to a JSON Lines file,
+relative to the configuration file. At server startup, points are loaded from
+records matching each train ID and frequency; each record must contain readings
+for its configured receivers. Lines beginning with `//` are excluded. A missing
+file, invalid record or insufficient/unsuitable measurements stops startup;
+the server does not fall back to synthetic points. Restart the server after
+adding or changing measurements. For older configurations without
+`calibration_measurements`, each curve may still contain inline `points`.
+
+`train_1` is currently marked `"enabled": false` because the configured file
+has no measurements for it. It remains available for calibration, but its
+position is reported invalid. After collecting its points in the same file,
+remove the flag or set it to `true` and restart the server.
 
 At startup, each curve is fitted independently by least squares in voltage to
 `voltage = background + A / (distance_mm² + height_mm²)^(3/2)`, with positive
 gain and non-negative background. The height is supplied, not fitted. The model
-allows horizontal distance zero when height is positive. Live voltage is
+allows horizontal distance zero when height is positive; if height is zero,
+calibration distances must all be positive to avoid division by zero. Live voltage is
 converted back to horizontal distance using the fitted model; voltages outside
 the **fitted** values at the minimum and maximum measured distances are
 excluded, not extrapolated. Because the fit can smooth noisy points, these
@@ -119,19 +130,21 @@ transmitter on for the default 10-second measurement. Turn the other train's
 transmitter off. Repeat at several positions and for each train; enter `q` to
 finish. The script uses the configured devices and the same audio settings and
 frequency extraction as live acquisition. Stop other capture programs first.
+After a measurement is saved, press Enter at the train ID prompt to repeat its
+train and coordinates; the script asks for confirmation before measuring again.
+This shortcut applies only within the current run.
 
-Each completed measurement is appended to
-`code\ocilloscope\calibration_measurements.jsonl` (one JSON object per line).
+Each completed measurement is appended to the output JSON Lines file (one JSON
+object per line).
 It includes each receiver's horizontal `distance_mm`, average `voltage`,
 position and device, plus the train position and capture settings. The voltage
 is a **normalized peak amplitude**, not physical volts. A failed or incomplete
 measurement is not saved. Capture windows are averaged independently for each
 stationary receiver; they are not required to be synchronized.
 
-The script does **not** change `config.json`. For each train and receiver,
-replace its synthetic `points` with the corresponding measured
-`distance_mm`/`voltage` pairs from the file. Use at least three distinct
-distances per train/receiver pair and enter the measured `height_mm`. Measurements made with
+The script does **not** change `config.json`. Point `calibration_measurements`
+at its output file, use at least three distinct distances per enabled
+train/receiver pair, and enter the measured `height_mm`. Measurements made with
 placeholder coordinates must be repeated with real coordinates.
 
 Optional: `--duration 15` changes the measurement time; `--config path` selects
@@ -172,25 +185,31 @@ to change it, and optionally `--bandpass` to filter that range. `--config path`
 selects another configuration. The requested sample rate does not prove that
 the hardware captures those frequencies; verify the input bandwidth.
 
-Set `noise_floor_voltage` inside each train in `config.json` to a finite,
-non-negative voltage in the same units and amplitude convention as the
-measurements. It applies to that train at every receiver: a live reading at or
-below its threshold is excluded before distance conversion. The supplied values
-are `0.0`; set measured thresholds for your equipment. This is a cutoff on the
-raw reported amplitude, not a value subtracted from it, and does not replace
-the independently fitted background or filter calibration points. Fewer than
-three usable non-collinear receivers makes the position invalid.
+Set `noise_floor_voltage` on each receiver in `config.json` to a finite,
+non-negative value in the same units and amplitude convention as the
+measurements. It applies to that receiver at every train frequency: a live
+reading at or below its threshold is excluded before distance conversion. The
+supplied values are `0.0`; set measured thresholds for your equipment. This is a
+cutoff on the raw reported amplitude, not a value subtracted from it, and does
+not replace the independently fitted background or filter calibration points.
+Fewer than three usable non-collinear receivers makes the position invalid.
 
-For compatibility, a train without its own `noise_floor_voltage` inherits the
-old top-level value if present, or `0.0` otherwise. A train's own value takes
-precedence over the top-level value.
+For compatibility, a receiver without its own `noise_floor_voltage` uses the
+train's value, then the top-level value, then `0.0`. Receiver values take
+precedence over both older settings.
 
-To choose a threshold, record receiver readings at each train frequency with
-transmitters off, using the same acquisition settings and representative
+To choose a threshold, record each receiver's readings at every train frequency
+with transmitters off, using the same acquisition settings and representative
 interference conditions as live operation. Choose a margin above observed noise
-and verify it against weak train signals across the track. Each train's threshold
-must work across all receivers; a higher threshold can reduce usable range and
-does not guarantee that signals above it are noise-free.
+and verify it against weak train signals across the track. Each receiver's
+threshold must work across all train frequencies; a higher threshold can reduce
+usable range and does not guarantee that signals above it are noise-free.
+From `code\ocilloscope`, run `python get_noicefloor.py` with all transmitters
+off. It records for 30 seconds and prints each receiver's highest window
+amplitude across all configured train frequencies. It does not change the
+configuration. Capture fails if clipped or stale audio is discarded; repeating
+the measurement under varied conditions and adding a margin helps account for
+noise not observed during those 30 seconds.
 Restart the backend after changing the configuration.
 
 ## Audio acquisition

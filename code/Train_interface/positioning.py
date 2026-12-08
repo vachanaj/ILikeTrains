@@ -1,13 +1,64 @@
 """Hardware-independent, calibration-based 2D positioning (millimetres)."""
 
 from dataclasses import dataclass
+import json
 import logging
 from math import hypot, isfinite, sqrt
+import os
+from pathlib import Path
 
 import numpy as np
 from scipy.optimize import least_squares, nnls
 
 logger = logging.getLogger(__name__)
+
+
+def load_config(path):
+    path = Path(path)
+    with path.open(encoding="utf-8") as file:
+        config = json.load(file)
+    source = config.get("calibration_measurements")
+    if source is None:
+        return config
+    if not isinstance(source, str) or not source.strip():
+        raise ValueError("calibration_measurements must be a non-empty path")
+    source_path = path.parent / source.replace("\\", os.sep)
+    trains = {train["id"]: train for train in config["trains"]}
+    for train in trains.values():
+        if train.get("enabled", True):
+            for calibration in train["calibration"].values():
+                calibration["points"] = []
+    with source_path.open(encoding="utf-8-sig") as file:
+        for line_number, line in enumerate(file, 1):
+            if not line.strip() or line.lstrip().startswith("//"):
+                continue
+            try:
+                record = json.loads(line)
+            except json.JSONDecodeError as exc:
+                raise ValueError(f"{source_path}: invalid JSON on line {line_number}: {exc.msg}") from exc
+            label = f"{source_path}:{line_number}"
+            if not isinstance(record, dict) or record.get("train_id") not in trains:
+                raise ValueError(f"{label}: unknown or missing train_id")
+            train = trains[record["train_id"]]
+            if record.get("frequency_hz") != train["frequency"]:
+                raise ValueError(f"{label}: frequency does not match {train['id']}")
+            if not train.get("enabled", True):
+                continue
+            if record.get("amplitude_unit") != "normalized_peak":
+                raise ValueError(f"{label}: expected normalized_peak amplitudes")
+            readings = record.get("receivers")
+            if not isinstance(readings, dict):
+                raise ValueError(f"{label}: missing receiver readings")
+            for receiver_id, calibration in train["calibration"].items():
+                reading = readings.get(receiver_id)
+                if not isinstance(reading, dict):
+                    raise ValueError(f"{label}: missing reading for {receiver_id}")
+                distance, voltage = reading.get("distance_mm"), reading.get("voltage")
+                if any(isinstance(v, bool) or not isinstance(v, (int, float)) or not isfinite(v) or v < 0
+                       for v in (distance, voltage)):
+                    raise ValueError(f"{label}: {receiver_id} distance and voltage must be finite non-negative numbers")
+                calibration["points"].append({"distance_mm": distance, "voltage": voltage})
+    return config
 
 
 def validate_noise_floor(value, label):
@@ -40,8 +91,8 @@ class Calibration:
             raise ValueError(f"{name}: calibration must contain height_mm and points")
         height = float(calibration["height_mm"])
         points = [(float(p["distance_mm"]), float(p["voltage"])) for p in calibration["points"]]
-        if not isfinite(height) or height <= 0:
-            raise ValueError(f"{name}: height_mm must be positive and finite")
+        if not isfinite(height) or height < 0:
+            raise ValueError(f"{name}: height_mm must be non-negative and finite")
         if any(not isfinite(d) or not isfinite(v) or d < 0 or v < 0 for d, v in points):
             raise ValueError(f"{name}: distances and voltages must be finite and non-negative")
         distances = [point[0] for point in points]
@@ -50,6 +101,8 @@ class Calibration:
 
         min_distance, max_distance = min(distances), max(distances)
         reference_radius = hypot(min_distance, height)
+        if reference_radius == 0:
+            raise ValueError(f"{name}: zero height and zero distance cannot be used together")
         factors = np.array([(reference_radius / hypot(d, height)) ** 3 for d in distances])
         design = np.column_stack((factors, np.ones(len(points))))
         if np.linalg.matrix_rank(design) < 2:
@@ -76,12 +129,17 @@ class Calibration:
 class Positioning:
     def __init__(self, config: dict):
         self.receivers = {}
+        self.receiver_noise_floors = {}
         for receiver in config["receivers"]:
             receiver_id = receiver["id"]
             x, y = float(receiver["x"]), float(receiver["y"])
             if not receiver_id or receiver_id in self.receivers or not all(map(isfinite, (x, y))):
                 raise ValueError("Receiver IDs must be unique and coordinates finite")
             self.receivers[receiver_id] = (x, y)
+            if "noise_floor_voltage" in receiver:
+                self.receiver_noise_floors[receiver_id] = validate_noise_floor(
+                    receiver["noise_floor_voltage"], receiver_id
+                )
 
         default_noise_floor = validate_noise_floor(config.get("noise_floor_voltage", 0.0), "Global")
         self.trains = {}
@@ -90,13 +148,19 @@ class Positioning:
             train_id, frequency = train["id"], train["frequency"]
             if not train_id or train_id in self.trains or not isinstance(frequency, int) or frequency <= 0 or frequency in frequencies:
                 raise ValueError("Train IDs and positive integer frequencies must be unique")
+            enabled = train.get("enabled", True)
+            if not isinstance(enabled, bool):
+                raise ValueError(f"{train_id}: enabled must be a boolean")
             frequencies.add(frequency)
             noise_floor = validate_noise_floor(train.get("noise_floor_voltage", default_noise_floor), train_id)
             curves = {}
             for receiver_id, calibration in train["calibration"].items():
                 if receiver_id not in self.receivers:
                     raise ValueError(f"Unknown calibration receiver: {receiver_id}")
-                curves[receiver_id] = Calibration.fit(calibration, f"{train_id}/{receiver_id}")
+                if enabled:
+                    curves[receiver_id] = Calibration.fit(calibration, f"{train_id}/{receiver_id}")
+            if not enabled:
+                logger.warning("%s: positioning disabled", train_id)
             self.trains[train_id] = {"frequency": frequency, "curves": curves, "color": train.get("color", "#38bdf8"), "noise_floor_voltage": noise_floor}
         if not self.trains:
             raise ValueError("At least one train is required")
@@ -129,7 +193,8 @@ class Positioning:
             positions, distances, strengths = [], [], []
             for measurement in measurements:
                 curve = train["curves"].get(measurement.receiver_id)
-                if measurement.frequency != train["frequency"] or curve is None or measurement.voltage <= train["noise_floor_voltage"]:
+                noise_floor = self.receiver_noise_floors.get(measurement.receiver_id, train["noise_floor_voltage"])
+                if measurement.frequency != train["frequency"] or curve is None or measurement.voltage <= noise_floor:
                     continue
                 distance = self.distance(curve, measurement.voltage)
                 if distance is not None:

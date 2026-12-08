@@ -59,8 +59,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=TRAIN_INTERFACE / "config.json",
                         help="Configuration containing receiver inputs and audio settings")
-    parser.add_argument("--min-frequency", type=float, default=20900, help="FFT display lower bound in Hz")
-    parser.add_argument("--max-frequency", type=float, default=21100, help="FFT display upper bound in Hz")
+    parser.add_argument("--min-frequency", type=float, default=20800, help="FFT display lower bound in Hz")
+    parser.add_argument("--max-frequency", type=float, default=21200, help="FFT display upper bound in Hz")
     parser.add_argument("--bandpass", action="store_true", help="Apply a bandpass filter over the displayed frequency range")
     args = parser.parse_args()
     with args.config.open(encoding="utf-8") as file:
@@ -94,7 +94,7 @@ def main():
         time_line, = time_axis.plot(times, np.zeros(frame_size))
         fft_line, = fft_axis.plot(frequencies[in_band], np.zeros(np.count_nonzero(in_band)))
         time_axis.set(title=f"{receiver_id}: waiting for audio", xlabel="Time (µs)",
-                      ylabel="Normalized amplitude", xlim=(0, min(1600, times[-1])))
+                      ylabel="Normalized amplitude", xlim=(0, min(800, times[-1])))
         fft_axis.set(title=f"{receiver_id}: FFT", xlabel="Frequency (Hz)",
                      ylabel="Normalized peak amplitude", xlim=(args.min_frequency, args.max_frequency))
         time_axis.grid(True)

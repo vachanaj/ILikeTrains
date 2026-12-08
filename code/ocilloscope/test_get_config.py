@@ -125,6 +125,26 @@ class CalibrationTests(unittest.TestCase):
             self.assertEqual(records[1]["receivers"]["rx_1"]["voltage"], 0.1)
             self.assertEqual(config_path.read_text(encoding="utf-8"), original)
 
+    def test_enter_repeats_latest_saved_train_and_coordinates(self):
+        readings = {f"rx_{i}": {"voltage": i * 0.1, "windows": 350} for i in range(1, 5)}
+        with tempfile.TemporaryDirectory() as directory:
+            config_path = Path(directory) / "config.json"
+            output_path = Path(directory) / "measurements.jsonl"
+            config_path.write_text(json.dumps(CONFIG), encoding="utf-8")
+            inputs = ["", "train_1", "3", "4", "", "", "", "train_2", "6", "8", "", "", "", "q"]
+            args = ["Get_config.py", "--config", str(config_path), "--output", str(output_path)]
+            with patch("sys.argv", args), patch("builtins.input", side_effect=inputs) as prompts, \
+                 patch("Get_config.input_devices", return_value=DEVICES), \
+                 patch("Get_config.measure", return_value=("2026-01-01T00:00:00+00:00", readings)) as measure:
+                Get_config.main()
+            records = [json.loads(line) for line in output_path.read_text(encoding="utf-8").splitlines()]
+            self.assertEqual(
+                [(record["train_id"], record["train_position_mm"]) for record in records],
+                [("train_1", {"x": 3, "y": 4})] * 2 + [("train_2", {"x": 6, "y": 8})] * 2,
+            )
+            self.assertEqual([call.args[1] for call in measure.call_args_list], [20000, 20000, 21000, 21000])
+            self.assertTrue(any("Enter repeats train_2 at 6, 8" in call.args[0] for call in prompts.call_args_list))
+
     def test_record_preserves_configured_audio_location(self):
         config = {**CONFIG, "receivers": [{"id": "rx_1", "audio_location": "port1"}]}
         record = Get_config.make_record(

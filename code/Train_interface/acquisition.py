@@ -200,7 +200,8 @@ def select_windows(histories, last_used, now, max_skew):
     return None
 
 
-def capture(receiver_id, device_id, sample_rate, estimator, histories, lock, barrier, stop, failures):
+def capture(receiver_id, device_id, sample_rate, estimator, histories, lock, barrier, stop, failures,
+            fail_on_discard=False):
     try:
         hop_frames = estimator.frames // 2
         recorder = sd.InputStream(device=device_id, samplerate=sample_rate, channels=1,
@@ -219,6 +220,8 @@ def capture(receiver_id, device_id, sample_rate, estimator, histories, lock, bar
                     raise RuntimeError(f"{receiver_id}: audio input overflow; capture data was lost")
                 buffered_seconds = buffered_frames / sample_rate
                 if buffered_seconds + estimator.frames / sample_rate / 2 > MAX_WINDOW_AGE:
+                    if fail_on_discard:
+                        raise RuntimeError(f"{receiver_id}: buffered audio is too old; measurement incomplete")
                     samples = np.empty(0, dtype=np.float32)
                     if not backlog:
                         logger.warning("%s: buffered audio is too old; dropping windows until capture catches up", receiver_id)
@@ -235,6 +238,8 @@ def capture(receiver_id, device_id, sample_rate, estimator, histories, lock, bar
                 if len(samples) < estimator.frames:
                     continue
                 if np.max(np.abs(samples)) >= 0.999:
+                    if fail_on_discard:
+                        raise RuntimeError(f"{receiver_id}: clipped audio; measurement incomplete")
                     if not clipped:
                         logger.warning("%s: clipped audio; dropping its windows", receiver_id)
                     clipped = True

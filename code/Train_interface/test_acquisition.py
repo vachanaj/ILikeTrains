@@ -146,6 +146,32 @@ class AcquisitionTests(unittest.TestCase):
         self.assertIn("overflow", str(failures.get_nowait()[1]))
         self.assertFalse(histories["rx_1"])
 
+    def test_strict_capture_rejects_clipped_or_stale_windows(self):
+        estimator = ToneEstimator(RATE, FRAMES, [20000])
+        for stale in (False, True):
+            with self.subTest(stale=stale):
+                stop, lock, failures = threading.Event(), threading.Lock(), queue.Queue()
+                histories = {"rx_1": deque()}
+
+                class Recorder:
+                    read_available = 20000 if stale else 0
+
+                    def __enter__(self):
+                        return self
+
+                    def __exit__(self, *args):
+                        return False
+
+                    def read(self, numframes):
+                        return np.ones((numframes, 1)), False
+
+                with patch("acquisition.sd.InputStream", return_value=Recorder()), \
+                     self.assertLogs("acquisition", level="ERROR"):
+                    capture("rx_1", "1", RATE, estimator, histories, lock, threading.Barrier(1),
+                            stop, failures, fail_on_discard=True)
+                self.assertIn("buffered" if stale else "clipped", str(failures.get_nowait()[1]))
+                self.assertFalse(histories["rx_1"])
+
     def test_capture_uses_overlapping_windows(self):
         stop, lock, failures = threading.Event(), threading.Lock(), queue.Queue()
         histories = {"rx_1": deque()}

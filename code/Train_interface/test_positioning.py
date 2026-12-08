@@ -1,11 +1,14 @@
 import copy
+import json
 import math
+from pathlib import Path
+import tempfile
 import time
 import unittest
 
 from fastapi.testclient import TestClient
 
-from positioning import Measurement, Positioning
+from positioning import Measurement, Positioning, load_config
 from server import create_app, demo_position
 
 
@@ -49,6 +52,75 @@ def readings(x, y, frequency=20000):
 
 
 class PositioningTests(unittest.TestCase):
+    def test_external_calibration_is_loaded_per_train_and_receiver(self):
+        config = copy.deepcopy(CONFIG)
+        config["calibration_measurements"] = "measurements.jsonl"
+        config["trains"][0]["enabled"] = False
+        records = []
+        for index in range(4):
+            records.append({
+                "train_id": "train_2", "frequency_hz": 21000, "amplitude_unit": "normalized_peak",
+                "receivers": {
+                    receiver["id"]: config["trains"][1]["calibration"][receiver["id"]]["points"][index]
+                    for receiver in config["receivers"]
+                },
+            })
+        with tempfile.TemporaryDirectory() as directory:
+            config_path = Path(directory) / "config.json"
+            source = Path(directory) / "measurements.jsonl"
+            config_path.write_text(json.dumps(config), encoding="utf-8")
+            source.write_text("// ignored\n" + "\n".join(json.dumps(record) for record in records) + "\n", encoding="utf-8")
+            loaded = load_config(config_path)
+            self.assertEqual(loaded["trains"][1]["calibration"]["rx_1"]["points"],
+                             config["trains"][1]["calibration"]["rx_1"]["points"])
+            engine = Positioning(loaded)
+            results = engine.update(readings(-612.5, -35) + readings(-212.5, -235, 21000))
+            self.assertFalse(results[0]["valid"])
+            self.assertEqual(results[0]["receivers_used"], 0)
+            self.assertTrue(results[1]["valid"])
+            self.assertEqual(results[1]["receivers_used"], 4)
+            records[0]["frequency_hz"] = 20000
+            source.write_text(json.dumps(records[0]) + "\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "frequency does not match"):
+                load_config(config_path)
+
+    def test_external_calibration_requires_real_complete_measurements(self):
+        config = copy.deepcopy(CONFIG)
+        config["calibration_measurements"] = "measurements.jsonl"
+        config["trains"][0]["enabled"] = False
+        with tempfile.TemporaryDirectory() as directory:
+            config_path = Path(directory) / "config.json"
+            source = Path(directory) / "measurements.jsonl"
+            config_path.write_text(json.dumps(config), encoding="utf-8")
+            source.write_text("", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "train_2/rx_1.*three distinct"):
+                Positioning(load_config(config_path))
+            source.write_text(json.dumps({"train_id": "train_2", "frequency_hz": 21000,
+                                          "amplitude_unit": "normalized_peak", "receivers": {}}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "missing reading for rx_1"):
+                load_config(config_path)
+
+    def test_receiver_noise_floor_applies_to_both_trains_and_overrides_legacy(self):
+        samples = readings(-612.5, -35) + readings(-212.5, -235, 21000)
+        config = copy.deepcopy(CONFIG)
+        config["noise_floor_voltage"] = 0.1
+        config["trains"][0]["noise_floor_voltage"] = 0.1
+        config["trains"][1]["noise_floor_voltage"] = 0.1
+        for receiver in config["receivers"]:
+            receiver["noise_floor_voltage"] = 0.0
+        config["receivers"][0]["noise_floor_voltage"] = max(samples[0].voltage, samples[4].voltage)
+        results = Positioning(config).update(samples)
+        self.assertEqual([result["receivers_used"] for result in results], [3, 3])
+        self.assertTrue(all(result["valid"] for result in results))
+
+    def test_missing_receiver_noise_floor_uses_legacy_train_and_global_values(self):
+        config = copy.deepcopy(CONFIG)
+        config["noise_floor_voltage"] = 0.1
+        config["trains"][0]["noise_floor_voltage"] = 0.0
+        config["receivers"][0]["noise_floor_voltage"] = 0.0
+        results = Positioning(config).update(readings(-612.5, -35) + readings(-212.5, -235, 21000))
+        self.assertEqual([result["receivers_used"] for result in results], [4, 1])
+
     def test_per_train_noise_floors_override_global_and_each_other(self):
         samples = readings(-612.5, -35) + readings(-212.5, -235, 21000)
         config = copy.deepcopy(CONFIG)
@@ -98,6 +170,10 @@ class PositioningTests(unittest.TestCase):
             config = copy.deepcopy(CONFIG)
             config["trains"][1]["noise_floor_voltage"] = value
             with self.subTest(train_value=value), self.assertRaisesRegex(ValueError, "train_2"):
+                Positioning(config)
+            config = copy.deepcopy(CONFIG)
+            config["receivers"][1]["noise_floor_voltage"] = value
+            with self.subTest(receiver_value=value), self.assertRaisesRegex(ValueError, "rx_2"):
                 Positioning(config)
 
     def test_two_individually_calibrated_trains(self):
@@ -157,6 +233,20 @@ class PositioningTests(unittest.TestCase):
             self.assertAlmostEqual(engine.distance(curve, voltage), distance, delta=0.01)
         self.assertIsNone(engine.distance(curve, 1.1))
         self.assertIsNone(engine.distance(curve, 0.02))
+
+    def test_zero_height_fits_positive_distances_and_rejects_zero_distance(self):
+        config = copy.deepcopy(CONFIG)
+        calibration = config["trains"][0]["calibration"]["rx_1"]
+        calibration["height_mm"] = 0
+        calibration["points"] = [
+            {"distance_mm": distance, "voltage": 0.02 + (100 / distance) ** 3}
+            for distance in (100, 300, 600, 1500)
+        ]
+        curve = Positioning(config).trains["train_1"]["curves"]["rx_1"]
+        self.assertAlmostEqual(curve.distance(0.02 + (100 / 450) ** 3), 450, delta=0.01)
+        calibration["points"][0]["distance_mm"] = 0
+        with self.assertRaisesRegex(ValueError, "zero height and zero distance"):
+            Positioning(config)
 
     def test_fit_accepts_noisy_points_and_rejects_unidentifiable_data(self):
         config = copy.deepcopy(CONFIG)

@@ -25,9 +25,25 @@ def measure(config, frequency, duration):
     """Average fresh, unclipped live-acquisition windows for each receiver."""
     if not math.isfinite(duration) or duration <= 0:
         raise ValueError("Measurement duration must be positive and finite")
-    sample_rate, estimator, _ = acquisition_settings(config)
+    _, estimator, _ = acquisition_settings(config)
     if frequency not in estimator.frequencies:
         raise ValueError("Train frequency is not configured")
+    started_at, windows = capture_windows(config, duration)
+    results = {
+        receiver_id: {
+            "voltage": sum(frame.amplitudes[frequency] for frame in frames) / len(frames),
+            "windows": len(frames),
+        }
+        for receiver_id, frames in windows.items()
+    }
+    return started_at, results
+
+
+def capture_windows(config, duration, fail_on_discard=False):
+    """Capture and validate windows from all configured receivers."""
+    if not math.isfinite(duration) or duration <= 0:
+        raise ValueError("Measurement duration must be positive and finite")
+    sample_rate, estimator, _ = acquisition_settings(config)
     devices = select_devices(config["receivers"], input_devices())
     hop_seconds = (estimator.frames // 2) / sample_rate
     history_size = math.ceil((duration + 1) / hop_seconds) + 8
@@ -38,6 +54,7 @@ def measure(config, frequency, duration):
         threading.Thread(
             target=capture,
             args=(receiver_id, device_id, sample_rate, estimator, histories, lock, barrier, stop, failures),
+            kwargs={"fail_on_discard": True} if fail_on_discard else {},
             name=receiver_id, daemon=True,
         )
         for receiver_id, device_id in devices.items()
@@ -73,6 +90,11 @@ def measure(config, frequency, duration):
         while time.monotonic() < end:
             check_failure()
             stop.wait(min(0.1, max(0, end - time.monotonic())))
+        if fail_on_discard:
+            drain_until = end + MAX_WINDOW_AGE
+            while time.monotonic() < drain_until:
+                check_failure()
+                stop.wait(min(0.1, max(0, drain_until - time.monotonic())))
         check_failure()
     finally:
         stop.set()
@@ -88,7 +110,7 @@ def measure(config, frequency, duration):
         raise RuntimeError(f"Audio threads did not stop: {', '.join(stuck)}; no measurement saved")
     check_failure()
     results = {}
-    minimum_count = max(1, math.floor(duration / hop_seconds * 0.8))
+    minimum_count = max(1, math.floor(duration / hop_seconds * (0.98 if fail_on_discard else 0.8)))
     max_gap = max(0.5, 5 * hop_seconds)
     for receiver_id, frames in histories.items():
         usable = [frame for frame in frames if start <= frame.midpoint < end]
@@ -98,10 +120,7 @@ def measure(config, frequency, duration):
                 f"{receiver_id}: insufficient valid audio during measurement "
                 f"({len(usable)} windows; need at least {minimum_count} without long gaps); no measurement saved"
             )
-        results[receiver_id] = {
-            "voltage": sum(frame.amplitudes[frequency] for frame in usable) / len(usable),
-            "windows": len(usable),
-        }
+        results[receiver_id] = usable
     return started_at, results
 
 
@@ -152,7 +171,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=TRAIN_INTERFACE / "config.json",
                         help="Positioning configuration (audio inputs, train frequencies and audio settings)")
-    parser.add_argument("--output", type=Path, default=Path(__file__).with_name("calibration_measurements.jsonl"),
+    parser.add_argument("--output", type=Path, default=Path(__file__).with_name("calibration_measurements3.jsonl"),
                         help="Append measurements to this JSON Lines file")
     parser.add_argument("--duration", type=float, default=10.0, help="Seconds to measure per position (default: 10)")
     args = parser.parse_args()
@@ -185,21 +204,30 @@ def main():
     trains = {train["id"]: train for train in config["trains"]}
     print("Available trains:", ", ".join(f"{train['id']} ({train['frequency']} Hz)" for train in trains.values()))
     print("Use only the selected train's transmitter while measuring.")
+    previous = None
     while True:
-        train_id = input("Train ID (or q to finish): ").strip()
+        prompt = "Train ID (or q to finish): "
+        if previous is not None:
+            last_id, last_x, last_y = previous
+            prompt = f"Train ID (Enter repeats {last_id} at {last_x:g}, {last_y:g}; q to finish): "
+        train_id = input(prompt).strip()
         if train_id.lower() == "q":
             break
-        if train_id not in trains:
+        if not train_id and previous is not None:
+            train_id, x, y = previous
+        elif train_id not in trains:
             print("Unknown train ID.")
             continue
-        x = coordinate("Train x (mm): ")
-        y = coordinate("Train y (mm): ")
-        input(f"Keep the train still at ({x:g}, {y:g}); press Enter to measure for {args.duration:g} seconds.")
+        else:
+            x = coordinate("Train x (mm): ")
+            y = coordinate("Train y (mm): ")
+        input(f"Keep {train_id} still at ({x:g}, {y:g}); press Enter to measure for {args.duration:g} seconds.")
         print("Measuring...")
         started_at, readings = measure(config, trains[train_id]["frequency"], args.duration)
         record = make_record(config, trains[train_id], (x, y), receivers, started_at, args.duration, readings)
         with args.output.open("a", encoding="utf-8") as file:
             file.write(json.dumps(record, allow_nan=False) + "\n")
+        previous = (train_id, x, y)
         for receiver_id, result in record["receivers"].items():
             print(f"{receiver_id}: distance {result['distance_mm']:.2f} mm, "
                   f"normalized peak amplitude {result['voltage']:.8g} ({result['windows']} windows)")

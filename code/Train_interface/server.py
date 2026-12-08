@@ -2,7 +2,6 @@
 
 import asyncio
 from contextlib import asynccontextmanager, suppress
-import json
 import logging
 import math
 import os
@@ -11,7 +10,7 @@ import time
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field
 
-from positioning import Measurement, Positioning
+from positioning import Measurement, Positioning, load_config
 
 logger = logging.getLogger(__name__)
 INTERVAL = 0.1
@@ -149,8 +148,7 @@ demo_mode = os.environ.get("TRAIN_DEMO") == "1"
 if config_path and demo_mode:
     raise ValueError("Choose either TRAIN_POSITION_CONFIG or TRAIN_DEMO, not both")
 if config_path:
-    with open(config_path, encoding="utf-8") as file:
-        engine = Positioning(json.load(file))
+    engine = Positioning(load_config(config_path))
 else:
     engine = None
     if not demo_mode:

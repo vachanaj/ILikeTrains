@@ -141,7 +141,7 @@ def plot_measurements(groups, config):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("measurements", nargs="?", type=Path,
-                        default=Path(__file__).with_name("calibration_measurements.jsonl"),
+                        default=Path(__file__).with_name("calibration_measurements3.jsonl"),
                         help="Calibration JSON Lines file, or a JSON array of records")
     parser.add_argument("--config", type=Path, default=TRAIN_INTERFACE / "config.json",
                         help="Configuration containing each train/receiver height_mm")
