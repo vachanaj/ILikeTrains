@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 import json
 import logging
-from math import hypot, isfinite, sqrt
+from math import hypot, isclose, isfinite, sqrt
 import os
 from pathlib import Path
 
@@ -24,10 +24,15 @@ def load_config(path):
         raise ValueError("calibration_measurements must be a non-empty path")
     source_path = path.parent / source.replace("\\", os.sep)
     trains = {train["id"]: train for train in config["trains"]}
+    fingerprint_model = config.get("positioning_model", "inverse_cube") == "fingerprint"
+    receivers = {receiver["id"]: receiver for receiver in config["receivers"]}
     for train in trains.values():
         if train.get("enabled", True):
-            for calibration in train["calibration"].values():
-                calibration["points"] = []
+            if fingerprint_model:
+                train["fingerprints"] = []
+            else:
+                for calibration in train["calibration"].values():
+                    calibration["points"] = []
     with source_path.open(encoding="utf-8-sig") as file:
         for line_number, line in enumerate(file, 1):
             if not line.strip() or line.lstrip().startswith("//"):
@@ -49,6 +54,46 @@ def load_config(path):
             readings = record.get("receivers")
             if not isinstance(readings, dict):
                 raise ValueError(f"{label}: missing receiver readings")
+            if fingerprint_model:
+                position = record.get("train_position_mm")
+                if not isinstance(position, dict) or any(
+                    isinstance(position.get(axis), bool)
+                    or not isinstance(position.get(axis), (int, float))
+                    or not isfinite(position[axis])
+                    for axis in ("x", "y")
+                ):
+                    raise ValueError(f"{label}: train_position_mm must contain finite x and y")
+                samples = {}
+                for receiver_id in train["calibration"]:
+                    receiver = receivers.get(receiver_id)
+                    reading = readings.get(receiver_id)
+                    if receiver is None or not isinstance(reading, dict):
+                        raise ValueError(f"{label}: missing configured receiver {receiver_id}")
+                    if (reading.get("x_mm"), reading.get("y_mm")) != (receiver["x"], receiver["y"]):
+                        raise ValueError(f"{label}: {receiver_id} coordinates do not match configuration")
+                    for device_key in ("audio_location", "audio_device"):
+                        if device_key in receiver and reading.get(device_key) != receiver[device_key]:
+                            raise ValueError(f"{label}: {receiver_id} {device_key} does not match configuration")
+                    voltage = reading.get("voltage")
+                    if isinstance(voltage, bool) or not isinstance(voltage, (int, float)) or not isfinite(voltage) or voltage < 0:
+                        raise ValueError(f"{label}: {receiver_id} voltage must be finite and non-negative")
+                    samples[receiver_id] = float(voltage)
+                settings = config.get("acquisition", {})
+                rate = settings.get("sample_rate_hz", 144000)
+                window = settings.get("window_ms", 50)
+                if (isinstance(rate, bool) or not isinstance(rate, int) or rate <= 0
+                        or isinstance(window, bool) or not isinstance(window, (int, float))
+                        or not isfinite(window) or window <= 0):
+                    raise ValueError("Invalid acquisition settings for fingerprint calibration")
+                actual_window = round(rate * window / 1000) * 1000 / rate
+                recorded_window = record.get("window_ms")
+                if (record.get("sample_rate_hz") != rate or isinstance(recorded_window, bool)
+                        or not isinstance(recorded_window, (int, float))
+                        or not isfinite(recorded_window) or not isclose(recorded_window, actual_window, abs_tol=1e-9)):
+                    raise ValueError(f"{label}: acquisition settings do not match configuration")
+                train["fingerprints"].append({"x": float(position["x"]), "y": float(position["y"]),
+                                              "voltages": samples})
+                continue
             for receiver_id, calibration in train["calibration"].items():
                 reading = readings.get(receiver_id)
                 if not isinstance(reading, dict):
@@ -126,8 +171,61 @@ class Calibration:
         return max(self.min_distance, min(self.max_distance, horizontal))
 
 
+class Fingerprints:
+    def __init__(self, records, receiver_ids, name):
+        self.receiver_ids = tuple(receiver_ids)
+        if len(self.receiver_ids) < 3:
+            raise ValueError(f"{name}: fingerprint positioning requires at least three receivers")
+        grouped = {}
+        for record in records:
+            location = (record["x"], record["y"])
+            grouped.setdefault(location, []).append([record["voltages"][receiver_id] for receiver_id in self.receiver_ids])
+        if len(grouped) < 3:
+            raise ValueError(f"{name}: fingerprint positioning requires at least three distinct positions")
+        self.positions = np.asarray(list(grouped), dtype=float)
+        self.voltages = np.asarray([np.mean(samples, axis=0) for samples in grouped.values()])
+        self.scales = np.std(self.voltages, axis=0)
+        if not np.isfinite(self.voltages).all() or np.any(self.scales <= 0):
+            raise ValueError(f"{name}: each receiver needs varying finite calibration readings")
+        if len(np.unique(self.voltages, axis=0)) != len(self.positions):
+            raise ValueError(f"{name}: identical fingerprints have different positions")
+        self.max_voltages = np.max(self.voltages, axis=0)
+
+    def match(self, voltages):
+        indices = [index for index, receiver_id in enumerate(self.receiver_ids) if receiver_id in voltages]
+        if len(indices) < 3:
+            return None, None
+        values = np.asarray([voltages[self.receiver_ids[index]] for index in indices])
+        distances = np.sqrt(np.mean(((self.voltages[:, indices] - values) / self.scales[indices]) ** 2, axis=1))
+        if not np.isfinite(distances).all():
+            raise ValueError("Fingerprint distance is not finite")
+        order = np.argsort(distances)[:4]
+        nearest = float(distances[order[0]])
+        if nearest <= 1e-12:
+            if np.count_nonzero(distances <= 1e-12) > 1:
+                return None, nearest
+            position = self.positions[order[0]]
+        else:
+            weights = (nearest / distances[order]) ** 2
+            position = np.average(self.positions[order], axis=0, weights=weights)
+        return position, nearest
+
+
 class Positioning:
     def __init__(self, config: dict):
+        self.model = config.get("positioning_model", "inverse_cube")
+        if self.model not in ("inverse_cube", "fingerprint"):
+            raise ValueError("positioning_model must be 'inverse_cube' or 'fingerprint'")
+        if self.model == "fingerprint" and not config.get("calibration_measurements"):
+            raise ValueError("fingerprint positioning requires calibration_measurements")
+        self.fingerprint_max_distance = config.get("fingerprint_max_distance", 1.0)
+        if self.model == "fingerprint" and (
+            isinstance(self.fingerprint_max_distance, bool)
+            or not isinstance(self.fingerprint_max_distance, (int, float))
+            or not isfinite(self.fingerprint_max_distance)
+            or self.fingerprint_max_distance <= 0
+        ):
+            raise ValueError("fingerprint_max_distance must be positive and finite")
         self.receivers = {}
         self.receiver_noise_floors = {}
         for receiver in config["receivers"]:
@@ -157,11 +255,15 @@ class Positioning:
             for receiver_id, calibration in train["calibration"].items():
                 if receiver_id not in self.receivers:
                     raise ValueError(f"Unknown calibration receiver: {receiver_id}")
-                if enabled:
+                if enabled and self.model == "inverse_cube":
                     curves[receiver_id] = Calibration.fit(calibration, f"{train_id}/{receiver_id}")
+            fingerprints = None
+            if enabled and self.model == "fingerprint":
+                fingerprints = Fingerprints(train.get("fingerprints", []), train["calibration"], train_id)
             if not enabled:
                 logger.warning("%s: positioning disabled", train_id)
-            self.trains[train_id] = {"frequency": frequency, "curves": curves, "color": train.get("color", "#38bdf8"), "noise_floor_voltage": noise_floor}
+            self.trains[train_id] = {"frequency": frequency, "curves": curves, "fingerprints": fingerprints,
+                                     "color": train.get("color", "#38bdf8"), "noise_floor_voltage": noise_floor}
         if not self.trains:
             raise ValueError("At least one train is required")
         self.max_error = float(config.get("max_position_error_mm", 50))
@@ -187,6 +289,9 @@ class Positioning:
             if key in seen or not isfinite(measurement.voltage) or measurement.voltage < 0:
                 raise ValueError(f"Duplicate or invalid measurement: {key}")
             seen.add(key)
+
+        if self.model == "fingerprint":
+            return self.update_fingerprints(measurements)
 
         results = []
         for train_id, train in self.trains.items():
@@ -227,6 +332,44 @@ class Positioning:
                 "id": train_id, "x": point[0] if point else None, "y": point[1] if point else None,
                 "frequency": train["frequency"], "signal_strength": sum(strengths) / len(strengths) if strengths else None,
                 "valid": valid, "position_error": error, "receivers_used": len(positions), "color": train["color"],
+            })
+        return results
+
+    def update_fingerprints(self, measurements):
+        results = []
+        for train_id, train in self.trains.items():
+            fingerprints = train["fingerprints"]
+            voltages = {}
+            strengths = []
+            if fingerprints is not None:
+                for measurement in measurements:
+                    if measurement.frequency != train["frequency"] or measurement.receiver_id not in fingerprints.receiver_ids:
+                        continue
+                    noise_floor = self.receiver_noise_floors.get(measurement.receiver_id, train["noise_floor_voltage"])
+                    if measurement.voltage <= noise_floor:
+                        continue
+                    voltages[measurement.receiver_id] = measurement.voltage
+                    index = fingerprints.receiver_ids.index(measurement.receiver_id)
+                    strengths.append(measurement.voltage / fingerprints.max_voltages[index])
+                point, score = fingerprints.match(voltages)
+            else:
+                point, score = None, None
+            ambiguous = point is None and score is not None
+            valid = point is not None and score <= self.fingerprint_max_distance
+            if valid:
+                if train_id in self.continuous:
+                    point = self.alpha * point + (1 - self.alpha) * np.asarray(self.last_valid[train_id])
+                self.last_valid[train_id] = (float(point[0]), float(point[1]))
+                self.continuous.add(train_id)
+            else:
+                self.continuous.discard(train_id)
+            point = self.last_valid.get(train_id)
+            results.append({
+                "id": train_id, "x": point[0] if point else None, "y": point[1] if point else None,
+                "frequency": train["frequency"], "signal_strength": sum(strengths) / len(strengths) if strengths else None,
+                "valid": bool(valid), "position_error": None, "receivers_used": len(voltages),
+                "fingerprint_distance": score, "fingerprint_ambiguous": ambiguous,
+                "color": train["color"],
             })
         return results
 

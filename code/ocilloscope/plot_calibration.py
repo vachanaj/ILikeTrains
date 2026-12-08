@@ -1,4 +1,4 @@
-"""Plot recorded calibration measurements and their in-sample model residuals."""
+"""Plot calibration measurements and diagnostic inverse-cube fit residuals."""
 
 import argparse
 import json
@@ -134,7 +134,10 @@ def plot_measurements(groups, config):
             residual_plot.text(0.02, 0.02, f"Fit unavailable: {', '.join(missing_fits)}\nSee console for details",
                                ha="left", va="bottom", transform=residual_plot.transAxes,
                                bbox={"facecolor": "white", "edgecolor": "none", "alpha": 0.85})
-    figure.suptitle("Calibration measurements (fit residuals are not independent accuracy)")
+    if config.get("positioning_model", "inverse_cube") == "fingerprint":
+        figure.suptitle("Inverse-cube fits are diagnostic only; positioning uses fingerprints")
+    else:
+        figure.suptitle("Calibration measurements (fit residuals are not independent accuracy)")
     return figure
 
 

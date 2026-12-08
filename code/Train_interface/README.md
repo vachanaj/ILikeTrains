@@ -1,10 +1,9 @@
 # Train positioning
 
 The acquisition program reads four audio inputs and estimates the amplitudes
-of the configured train frequencies. The server converts those amplitudes
-using a calibration curve for each train/receiver pair and estimates 2D
-coordinates in millimetres. The configured coil heights are placeholders;
-real positions require measured heights and independent hardware checks.
+of the configured train frequencies. The server uses recorded signal
+fingerprints to estimate 2D coordinates in millimetres. Independent
+hardware checks are needed to establish accuracy.
 
 ## Quick start (Windows Command Prompt)
 
@@ -29,7 +28,7 @@ python -m uvicorn server:app --port 8000
 **Use real measurements instead:** connect the four inputs, check
 `python acquisition.py --list-devices` and `python acquisition.py --monitor`
 from `code\Train_interface` (stop the monitor with Ctrl+C), and update
-`config.json` with measured coordinates and coil heights. Then run these in two separate terminals:
+`config.json` with measured receiver coordinates. Then run these in two separate terminals:
 
 ```cmd
 cd /d code\Train_interface
@@ -64,7 +63,7 @@ On Raspberry Pi/Linux, SoundDevice also needs the system PortAudio library
 (for example, `sudo apt install libportaudio2` on Raspberry Pi OS).
 
 Edit `config.json` or copy it to your own file and verify **all** receiver
-coordinates and coil heights. Coordinates must use the
+coordinates. Coordinates must use the
 same origin and orientation as the dashboard: the centre of the main loop is
 `(0, 0)`, in millimetres, with x increasing right and y increasing up. The
 main loop spans x = -912.5 to 912.5 and y = -365 to 365 mm; the bypass extends
@@ -73,14 +72,8 @@ system, keep x and negate y. For the older top-left origin, use
 `x_new = x_old - 912.5` and `y_new = 365 - y_old`. Update existing receiver
 coordinates and any external consumers accordingly; calibration distances do
 not change.
-Each train has a unique positive integer frequency in Hz, and a separate curve
-for every receiver used with it. Each curve is an object containing:
-
-- `height_mm`: the measured, non-negative vertical separation between
-  the two coil centres in their normal operating positions.
-- Calibration points: at least three **distinct horizontal distances**, each
-  with `distance_mm` and its measured `voltage`. Repeated measurements at a
-  distance are allowed. Distances and voltages must be finite and non-negative.
+Each train has a unique positive integer frequency in Hz. Its `calibration`
+object lists the receivers used for that train.
 
 The configured `calibration_measurements` path points to a JSON Lines file,
 relative to the configuration file. At server startup, points are loaded from
@@ -88,32 +81,42 @@ records matching each train ID and frequency; each record must contain readings
 for its configured receivers. Lines beginning with `//` are excluded. A missing
 file, invalid record or insufficient/unsuitable measurements stops startup;
 the server does not fall back to synthetic points. Restart the server after
-adding or changing measurements. For older configurations without
-`calibration_measurements`, each curve may still contain inline `points`.
+adding or changing measurements.
 
 `train_1` is currently marked `"enabled": false` because the configured file
 has no measurements for it. It remains available for calibration, but its
 position is reported invalid. After collecting its points in the same file,
 remove the flag or set it to `true` and restart the server.
 
-At startup, each curve is fitted independently by least squares in voltage to
-`voltage = background + A / (distance_mm² + height_mm²)^(3/2)`, with positive
-gain and non-negative background. The height is supplied, not fitted. The model
-allows horizontal distance zero when height is positive; if height is zero,
-calibration distances must all be positive to avoid division by zero. Live voltage is
-converted back to horizontal distance using the fitted model; voltages outside
-the **fitted** values at the minimum and maximum measured distances are
-excluded, not extrapolated. Because the fit can smooth noisy points, these
-voltage limits may differ from the actual measured extrema.
+With `"positioning_model": "fingerprint"`, each enabled train needs records at
+at least three distinct known positions, each containing readings for at least
+three configured receivers. Each receiver's readings must vary across positions.
+Repeated readings at the same coordinates are averaged before matching, so
+repeating one location does not give it extra weight. Recorded receiver
+coordinates, audio locations or names, sample rate and window length must match
+the current configuration. Heights are not used by this model.
 
-Repeat measurements at several positions and directions, using the same
-frequency extraction, voltage definition and gain as live operation. Validate
-the fitted model at independently measured positions before use; a fit does not
-prove that this inverse-cube model describes your hardware. Simple voltage
-least squares can favour large nearby signals. A fitted additive background is
-also an assumption, especially if a magnitude-based measurement has a noise
-floor. Readings near the background can cause large distance errors.
-Add trains and receivers in the configuration.
+Each live receiver amplitude is compared with its recorded amplitudes, scaled
+by that receiver's standard deviation across recorded positions. The position
+is a weighted average of up to four closest fingerprints in signal space; an
+exact match returns that recorded position. The result cannot extrapolate
+outside the convex hull of those positions and may be off the track.
+At least three receivers must be above their noise floors. A reading whose
+nearest fingerprint has normalized RMS signal distance greater than
+`fingerprint_max_distance` (currently 1.0, **not millimetres**) is invalid.
+This cutoff rejects very dissimilar readings, but does not guarantee that an
+accepted position is accurate. Different positions can have similar signals.
+`position_error` is null for this model; `fingerprint_distance` reports the
+nearest normalized signal distance instead. `max_position_error_mm` and
+`loss_scale_mm` do not apply to fingerprint matching.
+When available receivers produce identical exact matches at different recorded
+positions, the result is invalid and `fingerprint_ambiguous` is true.
+
+For backwards compatibility, configurations omitting `positioning_model` use
+the previous `inverse_cube` distance model, which requires `height_mm` and at
+least three distinct distance/voltage points per receiver. Its fitted voltage
+limits reject out-of-range readings. Inline points remain supported for this
+legacy model when `calibration_measurements` is absent.
 
 ### Collect calibration points
 
@@ -143,9 +146,9 @@ measurement is not saved. Capture windows are averaged independently for each
 stationary receiver; they are not required to be synchronized.
 
 The script does **not** change `config.json`. Point `calibration_measurements`
-at its output file, use at least three distinct distances per enabled
-train/receiver pair, and enter the measured `height_mm`. Measurements made with
-placeholder coordinates must be repeated with real coordinates.
+at its output file and measure many distinct positions per enabled train.
+Measurements made with incorrect receiver coordinates or device mappings must
+be repeated with the correct configuration.
 
 Optional: `--duration 15` changes the measurement time; `--config path` selects
 the same configuration used for live capture, and `--output path` selects a
@@ -157,14 +160,15 @@ calibration and live capture.
 From `code\ocilloscope`, run `python plot_calibration.py` to see measured
 amplitude versus distance, with receiver colors overlaid for each train and
 frequency. Dashed lines show inverse-cube fits; a second plot shows their
-residuals. Fits use each receiver's `height_mm` from `config.json`. Repeated points are all shown.
+residuals. For fingerprint positioning these curves are **diagnostic only**,
+not the model used to position trains. Fits use each receiver's `height_mm`
+from `config.json`. Repeated points are all shown.
 If there are too few distinct distances or the fit is unsuitable, the raw
 points remain visible and the reason is printed in the console.
 In JSON Lines files, prefix a line with `//` to exclude it from the plot.
 
 The residual RMS is **in-sample**, not an independent estimate of position or
-distance accuracy. Heights in the supplied configuration are synthetic; use
-measured heights and evaluate accuracy on separate measurements. The amplitude
+distance accuracy. Evaluate positioning accuracy on separate measurements. The amplitude
 is normalized, not physical volts. Keep audio settings consistent across
 measurements.
 
@@ -188,11 +192,10 @@ the hardware captures those frequencies; verify the input bandwidth.
 Set `noise_floor_voltage` on each receiver in `config.json` to a finite,
 non-negative value in the same units and amplitude convention as the
 measurements. It applies to that receiver at every train frequency: a live
-reading at or below its threshold is excluded before distance conversion. The
-supplied values are `0.0`; set measured thresholds for your equipment. This is a
-cutoff on the raw reported amplitude, not a value subtracted from it, and does
-not replace the independently fitted background or filter calibration points.
-Fewer than three usable non-collinear receivers makes the position invalid.
+reading at or below its threshold is excluded before positioning. Set measured
+thresholds for your equipment. This is a cutoff on the raw reported amplitude,
+not a value subtracted from it, and it does not filter calibration points.
+Fewer than three usable receivers makes the position invalid.
 
 For compatibility, a receiver without its own `noise_floor_voltage` uses the
 train's value, then the top-level value, then `0.0`. Receiver values take
@@ -290,12 +293,12 @@ multichannel hardware or timestamped capture is needed when this approximation
 is insufficient. If windows cannot be matched, no batch is sent and the server
 marks the last position stale.
 
-The `max_position_error_mm` setting is a threshold on the RMS **range residual**,
-not a guarantee of position accuracy. `loss_scale_mm` controls the robust loss,
-and `filter_alpha` controls smoothing (1 disables it). Tune them with real data.
-At least three non-collinear usable receivers are required; more are preferable.
-Signal strength is the mean voltage divided by each fitted curve's maximum voltage;
-it is not confidence. The error is calculated before smoothing.
+`filter_alpha` controls smoothing (1 disables it). For fingerprints, signal
+strength is the mean voltage divided by each receiver's maximum averaged
+calibration voltage; it is not confidence. The fingerprint distance is
+calculated before smoothing. For the legacy inverse-cube model,
+`max_position_error_mm` limits RMS range residual and `loss_scale_mm` controls
+the robust loss; neither is a guarantee of accuracy.
 
 Start the backend from this directory. For example, in Windows Command Prompt
 (replace the example configuration path with your measured calibration file):
@@ -355,23 +358,26 @@ batch. Use synchronized clocks when acquisition runs on a different device.
 Batches older than 0.3 seconds, more than 0.05 seconds in the future, or not
 newer than the previous batch are rejected. Unknown receivers/frequencies,
 duplicate receiver/frequency pairs, and negative or non-finite voltages are
-rejected. Missing or out-of-calibration readings reduce the usable receiver
+rejected. Missing or below-noise-floor readings reduce the usable receiver
 count. The acquisition system must ensure the voltages actually correspond to
 the same time window and correct frequency; the server cannot verify that.
 
 `GET /api/trains` and `/ws` provide the latest snapshot. WebSocket messages have
 `type: "position_update"`, a server timestamp and a `trains` array. Each train
 has `id`, `x`, `y`, `frequency`, `signal_strength`, `valid`, `position_error`
-(mm), `receivers_used`, and `color`. Coordinates and signal strength are null
+(mm), `receivers_used`, and `color`. Fingerprint results also have
+`fingerprint_distance` and `fingerprint_ambiguous`, with `position_error` set
+to null. Coordinates and signal strength are null
 until available. An invalid or stale train retains its last valid coordinates
 but is marked `valid: false`; consumers must check this flag. The server targets
 10 WebSocket broadcasts per second, but actual end-to-end rate depends on
 acquisition, scheduling and hardware and must be measured on the Pi.
 
-This method assumes voltage is a repeatable, monotonic function of distance for
-each pair. Coil orientation, height, interference, reflections and simultaneous
-signals can invalidate that assumption. Validate accuracy across the track,
-including multiple-train operation, before relying on these positions.
+Fingerprint matching assumes signals are repeatable at the same location.
+Coil orientation, height, interference, reflections, gain changes and
+simultaneous signals can change them. Collect many positions around the
+track and validate on independent positions and multiple-train operation
+before relying on the estimates.
 
 ## Tests
 

@@ -6,6 +6,8 @@
     {"id": "rx_4", "x": 575, "y": 0, "audio_location": "0003.0000.0003.001.004.003.000.000.000", "noise_floor_voltage": 0.00048}
   ],
   "calibration_measurements": "..\\ocilloscope\\calibration_measurements3.jsonl",
+  "positioning_model": "inverse_cube",
+  "fingerprint_max_distance": 1.0,
   "trains": [
     {
       "id": "train_1",
