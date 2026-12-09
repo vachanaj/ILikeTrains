@@ -1,10 +1,34 @@
 \newpage
 \begin{section}{Positioning algorithm}
+    The positioning system is built up using transmitters and recivers of electromagnetic frequencies. 
+    The transmitters sit on the trains and emit a frequency; in our case around 20k Hz.
+    The recivers are placed on the inside of the track shown in the figure below.
+    
+    \begin{figure}[h]
+        \centering
+        \includegraphics[width=0.8\textwidth]{figures/track/receiver_numbers.png}
+        \caption{Placement of receivers along the track}
+    \end{figure}
 
-    \begin{subsection}{Method}
+    All the recivers pick up the signals and the system calculates the position of the transmitter (the train) with the help of the signal strength of the recived signal from each reciver.
+    The accuracy of the positioning system depends on the number of recivers and their placement along the track.
+
+    \begin{subsection}{Theory}
+        The position of the train is found by triangulation using the signal strength of the transmitter on all four recivers and using voltage to distance plots gotten from testing to get a distance from each reciver to the train and then using the least squares method to estimate the train's position.
+        The voltage to distance curve is obtaind from empirical testing where the train is placed at a known position and the each receiver's voltage is measured over ten seconds and averaged to get a stable reading. 
+        This process is repeated for as many positions around the track as possible to get a good fit regardless of enviramental inconsitencies. 
+        96 data points were recorded where the same position was repeted from 3 to 5 times to eliminate as much noice as possible and improve the reliability of the voltage to distance relationship.
+        
+        \begin{figure}[h]
+            \centering
+            \includegraphics[width=1\textwidth]{figures/measurements/96_measurements_plot.png}
+            \caption{Voltage to distance curve obtained from 96 data points of empirical testing}
+        \end{figure}
+
+        Once the voltage to distance relationship is established, the system can convert the received signal strength into an estimated distance from each receiver to the train, which is then used in the triangulation process.
 
     \end{subsection}
-    \begin{subsection}{Implementation}
+    \begin{subsection}{Method}
 
     \end{subsection}
     \begin{subsection}{Results}
