@@ -12,7 +12,7 @@
     \end{figure}
 
     All the receivers pick up the signals and the system calculates the position of the transmitter (the train) with the help of the signal strength of the received signal from each receiver.
-    The accuracy of the positioning system depends on the number of receivers, their placement along the track 
+    The accuracy of the positioning system depends on the number of receivers, their placement along the track, and the quality/noise of the received signals.
 
     \begin{subsection}{Theory}
         \subsubsection{Signal Strength to Distance}
@@ -65,27 +65,32 @@
         Placing the train on locations used as configuration points and on points not recorded allowed for evaluating both the accuracy and generalization of the algorithm.
         
         \subsubsection{Positioning performance}
-        The estimated positions were mostly inaccurate to the real position of the train by a degree of 5-80cm.
-        
-
-
-
-    \end{subsection}
-    \begin{subsection}{Discussion}
-        showed a consistent deviation that repeted when the train drove along the same path.
-        This points the fault away from noice of the system and to a larger setup och system configuration issue that affects the accuracy of the positioning algorithm.
-        From what was observed, and with the help of a plot \ref{fig:signal_strength} with the signal strength over time for each receiver, it became evident that the differences in the soundcards used were causing the signal to be to degraded and inconsistent, leading to inaccuracies in the estimated positions.
-
+        The estimated positions were mostly very inaccurate to the real position of the train to a degree of unusability.
+        Though along some parts of the track it was possible to get fairly good position with errors within a few centimeters.
+        When the signal strength is plotted over time for when the train moves around the track (Figure \ref{fig:signal_strength}) it becomes evident that there are fluctuations and inconsistencies in the received signal, which contribute to the inaccuracies in the estimated positions.
         \begin{figure}[h]
             \centering
             \includegraphics[width=1\textwidth]{figures/measurements/Sig_strength_over_time.png}
             \caption{Signal strength over time for each receiver}
             \label{fig:signal_strength}
         \end{figure}
+        
+        \subsubsection{Calibration performance}
+        The fitted curves followed the predicted general trend, although the measurements showed some scattering around the fits. 
+        The in-sample RMS voltage residuals ranged from 0.0454 to 0.0680 normalized amplitude units, and the deviation is worse at the most sensitive part of the curve, the beginning of it. These residuals describe the fit to the calibration measurements and do not necessarily directly indicate distance or position accuracy. 
+        The calibration's performance at unmeasured locations was assessed separately during the positioning tests.
 
-        From the figure and comparing its unusual shapes to where the train was located at the time it can also be deduced that the magnetic field of the train was interfering with the signal reception cables and causing further inaccuracies in the estimated positions.
-        As well as the saturation of reciver number 3, which further contributed to the inaccuracies in the estimated positions.
+
+    \end{subsection}
+    \begin{subsection}{Discussion}
+        The estimated positions showed a consistent deviation that repeated when the train drove along the same path.
+        This points the fault away from noise of the system and to a larger setup or system configuration issue that affects the accuracy of the positioning algorithm.
+        From what was observed, and with the help of a plot Figure \ref{fig:signal_strength}, with the signal strength over time for each receiver, it became evident that the differences in the soundcards used were causing the signal to be to degraded, faulty and inconsistent, leading to inaccuracies in the estimated positions.
+
+        From the figure and comparing its unusual curves to where the train was located at the time it can also be deduced that the magnetic field of the train was interfering with the signal reception cables and causing further inaccuracies in the estimated positions.
+        As well as the saturation of receiver number 3, which further contributed to the inaccuracies in the estimated positions.
         These observations indicate that both hardware inconsistencies and environmental factors play a significant role in the performance of the positioning algorithm.
+        Without the soundcard inconsistencies and and environmental interferences the measured signal showed great potential in stability and range.
         Future improvements could involve better shielding of the signal reception cables or a wireless alternative, further calibration of the soundcards and/or more reliable soundcards.
 
     \end{subsection}
