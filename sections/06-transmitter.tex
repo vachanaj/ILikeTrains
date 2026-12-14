@@ -14,6 +14,82 @@
     The transmitter recives power from the track (see Section~\ref{sec:Power supply from track}) and uses the power to generate a electromagnetic frequency.
     The frequency generated is then picked up by recivers and the amplitude of the frequency is used to triangulate the trains possition.
 
+            \subsubsection{Supply from the tracks}
+    The trains do not carry any batteries, but are powered through the tracks, so the transmitter must work with the voltage that is supplied there.
+    The voltage between the rails and the center conductor of the track was recorded with an oscilloscope.
+    It is not a steady DC voltage, but a pulse train that changes polarity, with an amplitude of about 18~V.
+    \todo{confirm the amplitude, and add a figure of the recorded waveform}
+    The same signal carries the digital control commands to the trains, where the information is contained in the widths of the pulses.
+    \todo{cite the protocol of the track system}
+    This gives two requirements for the supply of the transmitter.
+    First, since the polarity changes, the voltage must be rectified, so that the electronics always get a DC voltage with the same polarity.
+    A bridge rectifier is used for this, since it works for both polarities.
+    Second, the rectified voltage is about 17~V, which is close to the maximum supply voltage of the H-bridge (18~V), and it varies with the track voltage.
+    A buck converter therefore steps it down to a lower and stable voltage.
+    A stable voltage is important, since the amplitude of the drive voltage sets the current in the coil, and thereby the strength of the magnetic field.
+    \todo{state the current that the transmitter draws from the track, and whether it affects the control signal}
+
+    
+    \subsubsection{Choice of frequency}
+    The digital control signal on the tracks is a source of interference for the receivers, so the transmitter frequency should be chosen where this signal has as little power as possible.
+    The spectrum of the recorded track voltage was calculated with a Fourier transform (Figure~\ref{fig:track_spectrum}).
+    The spectrum has minima at multiples of 20~kHz (20, 40, 60~kHz and so on), which are tens of decibels below the surrounding peaks.
+    The transmitter is therefore designed for a frequency around 20~kHz.
+
+    \todo {add figure of tracks measurements}
+
+    It would be possible to use the next minimum at 40~kHz, but then the H-bridge, the coil and the receiver would all have to work at twice the frequency.
+    This would increase the switching losses and the required sampling rate, and it would make the signal processing and the filtering more difficult.
+    According to the Nyquist criterion, the received signal must be sampled at more than twice its frequency, which for the two trains at 20.1 and 21~kHz means more than 42~kHz.
+    \todo{state the sampling rate that is used} 
+    \todo{add cite}
+    
+
+    \subsubsection{Series resonant circuit}
+    A series resonant circuit is used because its impedance is at its minimum at resonance.
+    This gives the highest current through the coil for a given drive voltage.
+    A high current is desirable, since the magnetic field is proportional to the current through the coil as described in equation \ref{eq:}. 
+    \todo{add ref to eq. MNI}
+    
+    The alternative, a parallel resonant circuit, has its maximum impedance at resonance, which gives a low current from the drive electronics.
+    The resonance frequency of the series resonant circuit is given by 
+    \begin{equation}
+    \label{eq:resonance_frequency}
+    f_0 = \frac{1}{2\pi \sqrt{LC}} ,
+    \end{equation}
+    where $L$ is the inductance of the coil and $C$ is the capacitance of the capacitor.
+
+    \subsubsection{Coil design}
+    The inductance of the coil depends on the number of turns and on the geometry of the coil: its diameter, its length and its number of layers.
+    The thickness of the wire decides how many turns fit in the winding~\cite{wheeler1928simple}.
+    The diameter of the coil is limited by the width of the train.
+    The inductance can only be estimated with approximate formulas, and it is even more difficult to find the combination of parameters that is optimal for the application.
+    The magnetic field also depends on the current through the coil, which in turn depends on the inductance and the resistance of the coil.
+    The optimal combination is therefore hard to determine.
+    Instead, a first coil was built and evaluated, with the intention to improve the design if the measurements show that this is necessary.
+
+    The first transmitter coil was wound with 1700 turns of enamelled copper wire with a diameter of 0.1~mm.
+    The coil has an outer diameter of 25~mm, an inner diameter of 17.5~mm, and an axial length of 12~mm.
+    The resistance and the inductance of the coil were measured with an LCR meter.
+    The wire is only 0.1~mm thick and could not be connected directly, so the insulation at the ends was sanded off with sandpaper and thicker wires were soldered to the ends of the coil.
+    The measurements gave $R = 223~\Omega$ and $L = 44.5$~mH at \todo{measurement frequency of the LCR meter}.
+
+    The measured values were good enough for the application, so the design was kept.
+    Since each train needs its own coil, a second coil was wound with the same number of turns and the same dimensions.
+    The first coil was wound on a beige bobbin and the second was wound on a white bobbin. 
+
+    With the measured inductance, the capacitance that gives a resonance frequency of $f_0 = 20$~kHz is calculated from Equation~\ref{eq:resonance_frequency}, rearranged for $C$:
+    \begin{equation}
+    \label{eq:calculated_C}
+       C = \frac{1}{(2\pi f_0)^2L} = \frac{1}{(2\pi \cdot 20\cdot10^3)^2 \cdot 44.5\cdot10^{-3}}  \approx 1.42~\mathrm{nF} 
+    \end{equation}
+    This is not a standard capacitor value, so the capacitance is built from standard capacitors connected in parallel, where the capacitances add.
+    Two capacitors of 680~pF in parallel give $C = 2 \cdot 680~\mathrm{pF} = 1.36$~nF, which is close to the calculated value.
+    With this capacitance, Equation~\ref{eq:resonance_frequency} gives a resonance frequency of about 20.5~kHz.
+    The coil and the wiring also have a stray capacitance, which adds to the capacitor.
+    From the measurements on the prototype, it was estimated to be about 94~pF (see the results).
+    Including the stray capacitance, the total capacitance is about 1.45~nF, and the resonance frequency is about 19.8~kHz, which is close to the wanted 20~kHz.
+
     \end{subsection}
     \begin{subsection}{Implementation}
         The frequency is generated using a ESP32 and a H-bridge hooked up to a coil. 
