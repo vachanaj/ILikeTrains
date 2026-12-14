@@ -100,7 +100,7 @@ estimating distances.
 
 Both papers give useful methods for electromagnetic positioning. In the train system 
 the arrangement will be reversed. Each train will carry a transmitter coil while the receiver coils will be 
-fixed under the table.
+fixed on the table.
 
 
 
@@ -136,7 +136,6 @@ The magnitude of the magnetic dipole moment is:
 \begin{equation}
     m = NIA
 \end{equation}
-
 where $m$ is the magnetic dipole moment
 ($\mathrm{A\,m^2}$), $N$ is the number of turns,
 $I$ is the current (A) and $A$ is the coil area
@@ -154,7 +153,6 @@ According to Sadiku \cite{sadiku2018elements}, the magnetic flux density can be 
         \sin\theta\,\hat{\boldsymbol{\theta}}
     \right)
 \end{equation}
-
 where $\mu_0$ is the permeability of free space, $r$ is the distance from the coil centre to the
 measurement point and $\theta$ is the angle measured from the magnetic dipole axis. The unit vectors
 $\hat{\mathbf{r}}$ and $\hat{\boldsymbol{\theta}}$ represent the radial and angular directions.
@@ -178,21 +176,17 @@ Instead we plan to measure the received voltage at known distances to calibrate 
 \begin{subsubsection}{Magnetic Flux and Faraday's Law of Induction}\label{sec:bg-1-2-3}
 
 Magnetic flux describes the magnetic field passing through a surface. For a receiver coil it depends on the magnetic field strength and how the coil is oriented relative to the field \cite{sadiku2018elements}.
-
 The magnetic flux is expressed as:
 
 \[
 \Phi = \int_S \mathbf{B} \cdot \mathrm{d}\mathbf{S}
 \]
-
 where \(\Phi\) is the magnetic flux (Wb), B is the magnetic flux density (T) and dS represents an element of the surface area.
-
 According to Faraday's law a changing magnetic flux induces a voltage in a coil:
 
 \[
 V_{\mathrm{ind}} = -N\frac{\mathrm{d}\Phi}{\mathrm{d}t}
 \]
-
 Here V is the induced voltage and N is the number of turns. The negative sign describes the direction of the induced voltage.
 
 
@@ -203,19 +197,16 @@ Here V is the induced voltage and N is the number of turns. The negative sign de
 
 When the magnetic field from one coil passes through another coil the two coils are magnetically coupled. Mutual inductance describes the strength of 
 this interaction \cite{sadiku2018elements}.
-
 It can be expressed as:
 
 \[
 M = \frac{N_{\mathrm r}\Phi_{\mathrm r}}{I_{\mathrm t}}
 \]
-
 where M is the mutual inductance (H), \(N_{\mathrm r}\) is the number of receiver turns, \(\Phi_{\mathrm r}\) is the magnetic flux through one receiver 
 turn caused by the transmitter and \(I_{\mathrm t}\) is the transmitter current.
 
 Mutual inductance depends on the coil dimensions and their relative positions. It also changes when the coils are rotated. These changes affect the 
 voltage induced in the receiver coil.
-
 The interaction between two circuits is illustrated in Figure~\ref{fig:bg-a04} (Appendix~\ref{app:bg-figures}).
 
 
@@ -246,8 +237,12 @@ away from resonance \cite{deangelis2015indoor,sadiku2018elements}.
 Mutual inductance depends on the distance and orientation between two coils. De Angelis et al. \cite{deangelis2015indoor} studied this using 
 a model of circular coils. They found that in a coplanar arrangement, mutual inductance depends only on the distance between the coil centres.
 
-In the model train system the transmitters move above the fixed receivers. Both horizontal distance
-and vertical separation can therefore affect the received voltage.
+In our model train system the transmitter and receiver coils
+are also placed at approximately the same height and have
+the same orientation. The receiver coils are fixed while the
+transmitter coils move with the trains. Therefore the mutual
+inductance and the induced voltage mainly depend on the
+distance between the coils.
 
 
 
@@ -255,18 +250,15 @@ and vertical separation can therefore affect the received voltage.
 \end{subsubsection}
 \begin{subsubsection}{Resonance and Quality Factor}\label{sec:bg-1-3-3}
 
-De Angelis et al. \cite{deangelis2015indoor} used resonant circuits to increase the signal. A resonant circuit responds  strongly near its resonant frequency.
+De Angelis et al. \cite{deangelis2015indoor} used resonant circuits to strengthen the signal. A resonant circuit responds  strongly near its resonant frequency.
 
 An important parameter is the quality factor (Q). For the resonator model used in \cite{deangelis2015indoor} it is expressed as:
 
 \[
 Q = \frac{\omega L}{R}
 \]
-
 where \(\omega\) is the angular frequency (rad/s), L is the inductance (H) and R is the resistance (\(\Omega\)).
-
 A higher quality factor can increase the received signal near resonance. But it also makes the frequency bandwidth narrower.
-
 De Angelis et al. \cite{deangelis2015indoor} measured a resonant frequency of approximately 189.7 kHz and a bandwidth of about 3 kHz. Their measured 
 frequency response is shown in Figure~\ref{fig:bg-a07} (Appendix~\ref{app:bg-figures}).
 
@@ -344,7 +336,6 @@ while lock-in detection extracts selected frequency components. Both methods are
 \begin{subsubsection}{Voltage-Based Estimation}\label{sec:bg-1-5-1}
 
 After the transmitter signals have been separated their measured amplitudes can be used for position estimation.
-
 One approach is to estimate the distance between the coils using the received voltage. This is possible because the magnetic coupling becomes 
 weaker as the distance increases. 
 The received voltage also depends on the coil orientation and electrical properties such as resistance and inductance.
@@ -366,8 +357,8 @@ are shown in Figure~\ref{fig:bg-a10} (Appendix~\ref{app:bg-figures}).
 The authors created a separate calibration curve for each transmitter because the measured signal could differ between transmitters. These curves
 were then used to estimate distance from the received voltage.
 
-The model train system will use smaller transmitters moving above fixed receivers. Since the coil arrangement and distances are different the system
-will need its own calibration.
+With this, in the model train system we will calibrate each
+transmitter-receiver pair separately.
 
 
 
@@ -378,39 +369,22 @@ will need its own calibration.
 \label{sec:bg-1-5-1-2}
 \mbox{}\par
 Trilateration is a method used to find an unknown position using distances to known reference points.
-
 For 2D positioning the unknown coordinates are $(x,y)$. The distance to a reference coil at the
 known position $(x_i,y_i)$ can be calculated as:
 
 \begin{equation}
     d_i = \sqrt{(x-x_i)^2+(y-y_i)^2}
 \end{equation}
-
 where $d_i$ is the distance between the unknown position and reference coil $i$.
 At least three reference points are normally used to find a unique position in 2D. Their placement
 is important for accurate positioning.
 
 The distances are first estimated from the received voltages using calibration. These estimates can
 contain measurement errors. This means that the distances may not point to exactly the same position.
-
 De Angelis et al. \cite{deangelis2015indoor} used nonlinear least squares to solve this problem.
 The method calculates distances from possible coordinates $(x,y)$ to the known reference points.
 It then compares these calculated distances with the distances estimated from calibration.
 The best position is the one with the smallest total squared difference.
-
-In the model train system the reference coils will be fixed receivers under the table.
-The transmitters will move above them. If the height difference between the coils is known as $h$ then the actual distance between their centres 
-can be calculated as:
-
-\begin{equation}
-    r_i = \sqrt{(x-x_i)^2+(y-y_i)^2+h^2}
-\end{equation}
-
-where $r_i$ is the actual distance between the coil centres and $h$ is their vertical separation.
-
-
-
-
 
 \end{paragraph}
 
