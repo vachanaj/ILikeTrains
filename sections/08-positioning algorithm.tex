@@ -1,16 +1,97 @@
 \newpage
 \begin{section}{Positioning algorithm}
+    The positioning system is built up using transmitters and recivers of electromagnetic frequencies. 
+    The transmitters sit on the trains and emit a frequency; in our case around 20k Hz.
+    The receivers are placed on the inside of the track shown in figure \ref{fig:recivers_nr}.
+    
+    \begin{figure}[h]
+        \centering
+        \includegraphics[width=0.8\textwidth]{figures/track/receiver_numbers.png}
+        \caption{Placement of receivers along the track}
+        \label{fig:recivers_nr}
+    \end{figure}
 
-    \begin{subsection}{Method}
+    All the receivers pick up the signals and the system calculates the position of the transmitter (the train) with the help of the signal strength of the received signal from each receiver.
+    The accuracy of the positioning system depends on the number of receivers, their placement along the track, and the quality/noise of the received signals.
+
+    \begin{subsection}{Theory}
+        \subsubsection{Signal Strength to Distance}
+
+        The distance between each transmitter and receiver is estimated empirically assuming the theoretical electromagnetic model, an inverse cubic relationship between signal strength and distance.
+        This relationship will be used to convert the received signal strength into an estimated distance between the transmitter and each receiver.
+
+        \subsubsection{Trilateration and Least Squares}
+        Once the distances between the train and the receivers have been estimated, the train's two-dimensional position can be calculated using trilateration.
+        This process called trilateration is used to find the position of an object (the train) based on the distance from that object to multiple known points (the receivers).
+        At least 3 receivers are necessary to uniquely determine the position of the train in two dimensions. 
+        One can imagine circles extending from these points and without noise, the object would have the position at which all the circles intersect, see Figure \ref{fig:trilateration}.
+
+        \begin{figure}[h]
+            \centering
+            \includegraphics[width=0.6\textwidth]{figures/positioning/trilateration.png}
+            \caption{Illustration of trilateration with three receivers}
+            \label{fig:trilateration}
+        \end{figure}
+
+        The position is estimated by minimising the difference between the measured distances and the distances calculated from the estimated position. Since measurements from at least three receivers are available, the least-squares method is used to find the position that best fits all measurements.
+        The least squares method minimizes the sum of the squared differences between the measured distances and the distances calculated from the estimated position.
+        See section \ref{sec:bg-1-5-1-2} for a detailed explanation of the least squares method.
+        A noise floor was also set to prevent the algorithm from considering extremely low signal strengths as valid measurements, which could otherwise lead to large errors in the estimated position.
 
     \end{subsection}
-    \begin{subsection}{Implementation}
+    \begin{subsection}{Method}
+
+        \subsubsection{Obtaining the Voltage-Distance curve}
+
+        The voltage to distance curve is obtained from empirical testing where the train is placed at a known position and each receiver's voltage is measured over ten seconds and averaged to get a stable reading. 
+        This process is repeated for as many positions around the track as possible to get a good fit regardless of environmental inconsistencies. 
+        96 data points were recorded where the same position was repeated from 3 to 5 times to eliminate as much noise as possible and improve the reliability of the voltage to distance relationship.
+        
+        \begin{figure}[h]
+            \centering
+            \includegraphics[width=1\textwidth]{figures/measurements/96_measurements_plot.png}
+            \caption{Voltage to distance curve obtained from 96 data points of empirical testing}
+        \end{figure}
+
+        Once the voltage to distance relationship is established, the system can convert the received signal strength into an estimated distance from each receiver to the train, which is then used in the trilateration process.
+        The noise floor was determined from the noise from the track itself as the average signal strength measured when no train was present on the track.
+        This noise floor is then used to filter out any measurements below this threshold, ensuring that only valid signal strengths are considered in the positioning algorithm.
 
     \end{subsection}
     \begin{subsection}{Results}
 
+        \subsubsection{Test setup}
+        The positioning algorithm was tested by placing and driving the train around the track while trying to estimate its position and comparing it to the actual position of the train by looking at its location on the track.
+        Placing the train on locations used as configuration points and on points not recorded allowed for evaluating both the accuracy and generalization of the algorithm.
+        
+        \subsubsection{Positioning performance}
+        The estimated positions were mostly very inaccurate compared to the real position of the train to a degree of unusability.
+        Though along some parts of the track it was possible to get a fairly good position with errors within a few centimeters.
+        When the signal strength is plotted over time for when the train moves around the track (Figure \ref{fig:signal_strength}) it becomes evident that there are fluctuations and inconsistencies in the received signal, which contribute to the inaccuracies in the estimated positions.
+        \begin{figure}[h]
+            \centering
+            \includegraphics[width=1\textwidth]{figures/measurements/Sig_strength_over_time.png}
+            \caption{Signal strength over time for each receiver}
+            \label{fig:signal_strength}
+        \end{figure}
+        
+        \subsubsection{Calibration performance}
+        The fitted curves followed the predicted general trend, although the measurements showed some scattering around the fits. 
+        The in-sample RMS voltage residuals ranged from 0.0454 to 0.0680 normalized amplitude units, and the deviation is worse at the most sensitive part of the curve, the beginning of it. These residuals describe the fit to the calibration measurements and do not necessarily directly indicate distance or position accuracy. 
+        The calibration's performance at unmeasured locations was assessed separately during the positioning tests.
+
+
     \end{subsection}
     \begin{subsection}{Discussion}
+        The estimated positions showed a consistent deviation that repeated when the train drove along the same path.
+        This points the fault away from noise of the system and to a larger setup or system configuration issue that affects the accuracy of the positioning algorithm.
+        From what was observed, and with the help of a plot Figure \ref{fig:signal_strength}, with the signal strength over time for each receiver, it became evident that the differences in the soundcards used were causing the signal to be degraded, faulty and inconsistent, leading to inaccuracies in the estimated positions.
+
+        From the figure and by comparing its unusual curves to where the train was located at the time, it can also be deduced that the magnetic field of the train was interfering with the signal reception cables and causing further inaccuracies in the estimated positions.
+        As well as the saturation of receiver number 3, which further contributed to the inaccuracies in the estimated positions.
+        These observations indicate that both hardware inconsistencies and environmental factors play a significant role in the performance of the positioning algorithm.
+        Without the soundcard inconsistencies and environmental interferences, the measured signal showed great potential in stability and range.
+        Future improvements could involve better shielding of the signal reception cables or a wireless alternative, further calibration of the soundcards and/or more reliable soundcards.
 
     \end{subsection}
 
