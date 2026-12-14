@@ -142,21 +142,93 @@
                 \caption{3D-printed receiver coil holder and support.}
                 \label{fig:receiver-holder}
             \end{figure}
-            
 
         \end{subsubsection}
-
-
-
-
-
     \end{subsection}
 
 
     \begin{subsection}{Results}
+        We tested the receiver system separately from the model
+    train track. The transmitter was supplied by a signal
+    generator instead of the track power supply. Therefore
+    the disturbances caused by the track were not included
+    in this test. The purpose was to check whether the
+    receiver could detect and measure the transmitted signal
+    at different distances.
 
+    The test was carried out using one receiver and one
+    sound card. The distance between the transmitter and
+    receiver was varied from 20~cm to 120~cm. The received
+    signal was sampled and processed using the Fast Fourier
+    Transform (FFT) to identify the frequency and measure
+    the signal amplitude.
+
+    Figure~\ref{fig:receiver-frequency-distance} shows
+    the identified FFT frequency at different distances.
+    The frequency stayed close to 20~kHz for all tested
+    distances. This shows that the receiver and sound card
+    could identify the transmitted signal over the tested
+    distance range.
+
+    \begin{figure}[htbp]
+        \centering
+        \IfFileExists{figures/receiver/receiver-frequency-distance.png}{
+            \includegraphics[width=0.85\textwidth]
+            {figures/receiver/receiver-frequency-distance.png}
+        }{
+            \fbox{
+                \parbox[c][5cm][c]{0.8\textwidth}{
+                    \centering
+                    Distance versus Identified FFT Frequency\\
+                    Image will be added later
+                }
+            }
+        }
+        \caption{Identified FFT frequency at different
+        distances between the transmitter and receiver.}
+        \label{fig:receiver-frequency-distance}
+    \end{figure}
+
+    
+    Figure~\ref{fig:receiver-amplitude-distance} shows that
+    the FFT peak amplitude decreased as the distance increased.
+    The signal could be detected with reasonable strength
+    between 20~cm and 80~cm. At larger distances the signal
+    became weaker and less reliable.
+
+    \begin{figure}[htbp]
+        \centering
+        \IfFileExists{figures/receiver/receiver-amplitude-distance.png}{
+            \includegraphics[width=0.85\textwidth]
+            {figures/receiver/receiver-amplitude-distance.png}
+        }{
+            \fbox{
+                \parbox[c][5cm][c]{0.8\textwidth}{
+                    \centering
+                    Distance versus FFT Peak Amplitude\\
+                    Image will be added later
+                }
+            }
+        }
+        \caption{FFT peak amplitude at different distances
+        between the transmitter and receiver.}
+        \label{fig:receiver-amplitude-distance}
+    \end{figure}
+
+    These results gave an early indication that the receiver
+    system could work within a limited distance range.
     \end{subsection}
+
+
     \begin{subsection}{Discussion}
+        The results showed that the receiver could detect the
+        signal well between 20~cm and 80~cm. At larger distances
+        the signal became weaker and less reliable. This was only
+        a separate test of the receiver. When the complete system
+        is connected we expect more challenges from the track
+        power supply and signals from other trains. These could
+        affect the received signal and make positioning more
+        difficult.
 
     \end{subsection}
 
