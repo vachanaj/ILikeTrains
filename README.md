@@ -1,5 +1,7 @@
 # ILikeTrains
 
+Train positioning setup and acquisition interface: [code/Train_interface/README.md](code/Train_interface/README.md).
+
 | Item                                                | Your team's answer                                   |
 | --------------------------------------------------- | ---------------------------------------------------- |
 | Section owners                                      | Introduction: Vachana, Background: Mohsen, David: Power supply, Ebba: Transmitter                                                     |
