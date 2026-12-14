@@ -1,6 +1,14 @@
 \newpage
 \begin{section}{Transmitter}
 
+    This chapter describes the design and implementation of the transmitter that is mounted on each train.
+    The transmitter consists of a coil, a resonance capacitor, and the electronics that drive the coil.
+    Each train emits a magnetic field at its own frequency, and the receiver (Section~\ref{section:receiver}) measures its amplitude.
+    The electronics consist of a rectifier and a buck converter that convert the voltage on the tracks to a suitable supply voltage, a microcontroller (an Arduino Nano ESP32) that generates a square wave, an H-bridge that drives the coil, and the coil together with its capacitor.
+    The coil and the capacitor form a series resonant circuit that is tuned to the frequency of the train.
+    The trains are powered through the tracks, so the chapter also describes the supply from the tracks.
+
+
     \begin{subsection}{Method}
     The transmitter is responsible for sending signals from the train, making it possible to locate and track the train's position remotely.
     The transmitter recives power from the track (see Section~\ref{sec:Power supply from track}) and uses the power to generate a electromagnetic frequency.
