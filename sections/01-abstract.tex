@@ -2,13 +2,15 @@
 \section*{Abstract}
     \label{section:abstract}
 This report describes the design and testing of a two-dimensional positioning system for model trains, based on low-frequency magnetic fields.
-Each train carries a transmitter coil that is driven at its own frequency, 20.1 and 21~kHz, which were chosen where the digital control signal on the track has little power.
+Each train carries a transmitter coil that is driven at its own frequency, 20.1 and 21~kHz, which were chosen where the digital control signal on the track has little power. 
+
 The coil forms a series resonant circuit that is driven by an H-bridge, and the transmitter is powered from the track voltage through a rectifier and a buck converter.
 Four stationary receivers, each with a tuned coil and an amplifier, measure the signal amplitudes, which are sampled with sound cards and separated by frequency with a Fourier transform.
 The amplitudes are converted to distances with a calibrated voltage-to-distance curve, and the position is found by trilateration with non-linear least squares.
-The goal was a position error below 5~cm.
-This goal was not reached.
+
+The goal was a position error below 5~cm which was not reached.
 The estimated positions were mostly too inaccurate to be useful, although along some parts of the track the error was within a few centimetres.
 The subsystems worked separately: both transmitters ran at their resonance frequencies, the signal looked the same with the track supply as with a laboratory supply, and a receiver detected the signal between 20 and 80~cm.
+
 The errors of the complete system were attributed mainly to differences between the sound cards, noise picked up by the signal cables, saturation of one receiver, and a large difference in signal strength between the two transmitters.
 Better data acquisition and a more thorough calibration are the most important steps towards the goal.

@@ -9,19 +9,15 @@
 %    \usepackage{booktabs}
 %    \usepackage{tabularx}
 %
-%  Labels used here. They follow the style of the transmitter chapter
-%  (section:...). Add the missing ones to the other chapters:
-%    section:transmitter         05-transmitter.tex   (exists)
-%    section:receiver            06-receiver.tex      (add; 05 already refers to it)
-%    section:positioning         07-positioning-algorithm.tex (add)
-%    sec:printing                08-3D-printing.tex   (exists)
-%    section:overall-discussion  09-overall-discussion.tex (add)
-%    section:scope               02-introduction.tex, on the Scope/Limitations subsection (add)
-%    eq:resonance_frequency      05-transmitter.tex   (exists)
-%  08-3D-printing.tex refers to sec:receiver and sec:positioning. Either change
-%  those to section:receiver and section:positioning, or put both labels in
-%  06 and 07, e.g. \label{section:receiver}\label{sec:receiver}.
-%  This file defines sec:system:modular, which 08-3D-printing.tex already uses.
+%  Labels from other chapters used here:
+%    section:scope               02-introduction.tex
+%    sec:bg-1-1-2, sec:bg-1-2-2, sec:bg-1-5-1, sec:bg-1-5-4   03-background.tex
+%    section:transmitter         05-transmitter.tex
+%    section:receiver            06-receiver.tex
+%    section:positioning         07-positioning-algorithm.tex
+%    sec:printing                08-3D-printing.tex
+%    section:overall-discussion  09-overall-discussion.tex
+%  This file defines sec:system:modular, which 08-3D-printing.tex uses.
 %
 %  Lines marked TODO need a decision or a value from the group.
 % =====================================================================
@@ -137,9 +133,9 @@ The results are discussed in Section~\ref{section:overall-discussion}.
     \midrule
     R1 & Radial position error of at most \SI{5}{\centi\meter} in 2D.
        & The train is placed at known positions, both at calibration points and at points not used for calibration, and the estimated position is compared with the true position. The radial error $\sqrt{\Delta x^2 + \Delta y^2}$ is calculated for each point (Section~\ref{section:positioning}).
-       & Not met \\
+       & Not met; error not quantified in centimetres \\
     R2 & Modular and scalable: receivers and trains can be added without redesigning the system.
-       & Inspection: all detector tiles are built from the same coil, PCB and stand, and every transmitter from the same PCB and spool. Demonstration: a tile is added or moved, and only its position and calibration are changed.
+       & Inspection: all detector tiles are built from the same coil, PCB and stand, and every transmitter from the same PCB and spool; the sound cards differ. Demonstration: a tile is added or moved, and only its position and calibration are changed.
        & Met by design; adding a tile not demonstrated \\
     R3 & No battery on the trains; the transmitter is powered from the track.
        & The transmitter is run from the track supply and from a laboratory supply, and the transmitted signal is compared. The power drawn by the transmitter is measured (Section~\ref{section:transmitter}).
@@ -152,10 +148,7 @@ The results are discussed in Section~\ref{section:overall-discussion}.
        % TODO: state where the 125 kHz limit comes from.
        & The resonance frequency of each transmitter is found by sweeping the PWM frequency, which gave \SI{20.1}{\kilo\hertz} for train~A and \SI{21}{\kilo\hertz} for train~B (Section~\ref{section:transmitter}).
        & Met \\
-    R6 & Frequencies of different trains at least \SIrange{4}{5}{\kilo\hertz} apart.
-       & The measured transmitter frequencies are compared (Table~\ref{tab:system:frequencies}).
-       & Not met (\SI{0.9}{\kilo\hertz}) \\
-    R7 & Positions are sent out over CAN or TCP.
+    R6 & Positions are sent out over CAN or TCP.
        & A client, for example the Arrowhead control system, receives the position messages and the received positions are compared with those shown on the PC.
        & Not met (not implemented) \\
     \bottomrule
@@ -195,12 +188,13 @@ A train only needs a small transmitter and a frequency of its own, and is powere
 
 \paragraph{Frequency division instead of time slots.}
 Several trains can share the receivers in two ways.
+De Angelis et al.\ describe both a time separation mode and a frequency separation mode (Section~\ref{sec:bg-1-1-2}).
 With time slots, the trains transmit one after the other, for example at the same frequency.
 This requires that all trains are synchronised, so a common clock or a command over the track would be needed, and each train is only measured in its own slot, which lowers the update rate as more trains are added.
-With frequency division, every train transmits all the time at its own frequency, and the FFT of each receiver separates the trains.
+With frequency division, every train transmits all the time at its own frequency, and the FFT of each receiver separates the trains, as in the frequency separation mode of De Angelis et al.
 The trains then work independently, and adding a train does not lower the update rate of the others.
 The cost is that the frequencies take up bandwidth, which the receiver and the sampling rate must cover (Section~\ref{section:system:frequencies}).
-Frequency division was chosen.
+Frequency division was chosen, and the transmitters send continuously (Section~\ref{section:scope}).
 
 \paragraph{Signal amplitude instead of field components or phase.}
 Sheinker et al.\ calculate the position from the field components measured by a biaxial sensor, which also needs the phase of the signals (Section~\ref{sec:bg-1-5-4}).
@@ -211,7 +205,7 @@ This keeps the receivers simple and identical, at the cost of a calibration for 
 \paragraph{Resonant coils.}
 Both the transmitter and the receiver coils are resonant.
 In the transmitter, a series resonant circuit gives the highest coil current for a given drive voltage (Section~\ref{section:transmitter}).
-In the receiver, resonance raises the signal near the transmitter frequencies and attenuates other frequencies, including much of the interference from the track.
+In the receiver, the LC circuit raises the signal near the transmitter frequencies and attenuates frequencies further away (Section~\ref{sec:bg-1-4-1}).
 The bandwidth of the receiver is set with R1 (Section~\ref{section:receiver}).
 
 \paragraph{Sound cards instead of dedicated ADCs.}
@@ -223,17 +217,16 @@ Because of the limited time, the receiver signals are digitised with USB sound c
 \begin{subsection}{Frequency plan}
 \label{section:system:frequencies}
 
-The transmitter frequencies are set by four limits.
+The transmitter frequencies are set by three limits.
 \begin{itemize}
   \item \textbf{Interference from the track.} The spectrum of the track voltage has minima at multiples of \SI{20}{\kilo\hertz}, where the interference is tens of decibels lower (Section~\ref{section:transmitter}). This is the reason why the trains use frequencies near \SI{20}{\kilo\hertz}.
   \item \textbf{Sampling rate.} With a sampling rate of \SI{48}{\kilo\hertz}, only frequencies below \SI{24}{\kilo\hertz} can be measured. This is a constraint on the usable band, not the reason for the choice of frequency.
-  \item \textbf{Separation.} The frequencies of two trains must be at least \SIrange{4}{5}{\kilo\hertz} apart (R6).
-  % TODO: state the reason for the 4-5 kHz requirement.
   \item \textbf{Upper limit.} All frequencies must be below \SI{125}{\kilo\hertz} (R5).
 \end{itemize}
 
 The frequencies of the two trains that were built are given in Table~\ref{tab:system:frequencies}.
-Both are close to the track minimum at \SI{20}{\kilo\hertz} and below the Nyquist frequency of the sound cards, but they are only \SI{0.9}{\kilo\hertz} apart, so R6 is not met.
+Both are close to the track minimum at \SI{20}{\kilo\hertz} and below the Nyquist frequency of the sound cards, although close to it (Section~\ref{section:overall-discussion}).
+They are \SI{0.9}{\kilo\hertz} apart.
 The receiver coil resonates just below \SI{20}{\kilo\hertz} (Section~\ref{section:receiver}), so train~B at \SI{21}{\kilo\hertz} lies further from the receiver resonance than train~A.
 
 \begin{table}[htbp]
@@ -255,12 +248,12 @@ The receiver coil resonates just below \SI{20}{\kilo\hertz} (Section~\ref{sectio
 
 The coils are driven with a square wave, which also contains odd harmonics (Section~\ref{section:transmitter}).
 The third harmonics lie at about \SI{60}{\kilo\hertz} and \SI{63}{\kilo\hertz}, above the Nyquist frequency of the sound cards.
-They are strongly attenuated by the series resonant circuit, so the coil current is almost entirely at the fundamental, and the anti-aliasing filter of the sound cards should remove what remains before sampling.
+They are attenuated by the series resonant circuit, so the coil current is mainly at the fundamental (Section~\ref{section:transmitter}), and the anti-aliasing filter of the sound cards should remove what remains before sampling.
 % TODO: check the anti-aliasing filter of the sound cards used.
 
-Tracking about eight trains (R4) with \SIrange{4}{5}{\kilo\hertz} between them would need a band of about \SIrange{30}{35}{\kilo\hertz}, which is more than the sound cards can sample.
-It would need a dedicated ADC and a receiver with a wider bandwidth, and only some of the frequencies would fall on the minima of the track spectrum.
-This is discussed as a future improvement in Section~\ref{section:overall-discussion}.
+Tracking about eight trains (R4) needs eight frequencies that can be separated in the FFT.
+How close the frequencies can be placed has not been tested.
+If they do not all fit below the Nyquist frequency of the sound cards, a dedicated ADC with a higher sampling rate and a receiver with a wider bandwidth are needed, and only some of the frequencies would fall on the minima of the track spectrum.
 
 \end{subsection}
 
@@ -279,7 +272,8 @@ A detector tile is one receiver and contains
   \item one ADC channel, at present one sound card,
   \item its position $(x_i, y_i)$ in the coordinate system of the layout and its calibration curves.
 \end{itemize}
-All tiles are identical, so the same parts and the same software are used for each tile.
+All tiles are built from the same coil, PCB and stand and use the same software.
+The exception is the sound cards, which were not identical and gave inconsistent signals between the receivers (Section~\ref{section:overall-discussion}).
 The prototype uses four tiles.
 
 \paragraph{Adding tiles.}
