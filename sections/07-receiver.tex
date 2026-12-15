@@ -148,26 +148,25 @@
 
 
     \begin{subsection}{Results}
-        We tested the receiver system separately from the model
-    train track. The transmitter was supplied by a signal
-    generator instead of the track power supply. Therefore
-    the disturbances caused by the track were not included
-    in this test. The purpose was to check whether the
-    receiver could detect and measure the transmitted signal
-    at different distances.
+    Separate testing was carried out for the receiver and model
+    train track. Instead of using the model train track to provide
+    power for the transmitter, a separate signal generator was used.
+    Disturbances caused by the model train track were not included
+    in these tests. The aim of this test was to assess if the
+    receiver could recognise and analyse signals transmitted
+    from various distances.
 
-    The test was carried out using one receiver and one
-    sound card. The distance between the transmitter and
-    receiver was varied from 20~cm to 120~cm. The received
-    signal was sampled and processed using the Fast Fourier
-    Transform (FFT) to identify the frequency and measure
-    the signal amplitude.
+    One receiver and one sound card were used to perform this test.
+    The distance between the transmitter and receiver was changed
+    from 20~cm to 120~cm. Received signals were analysed using
+    a Fast Fourier Transform (FFT) to determine both the signal
+    frequency and its strength.
 
-    Figure~\ref{fig:receiver-frequency-distance} shows
-    the identified FFT frequency at different distances.
-    The frequency stayed close to 20~kHz for all tested
-    distances. This shows that the receiver and sound card
-    could identify the transmitted signal over the tested
+    Figure~\ref{fig:receiver-frequency-distance} illustrates the
+    identified FFT frequency for various distances. As can be seen,
+    the identified frequency remained near 20~kHz for all distances
+    tested. This showed that both the receiver and sound card
+    could recognise the transmitted signal over the tested
     distance range.
 
     \begin{figure}[htbp]
@@ -188,13 +187,11 @@
         distances between the transmitter and receiver.}
         \label{fig:receiver-frequency-distance}
     \end{figure}
-
-    
-    Figure~\ref{fig:receiver-amplitude-distance} shows that
-    the FFT peak amplitude decreased as the distance increased.
-    The signal could be detected with reasonable strength
-    between 20~cm and 80~cm. At larger distances the signal
-    became weaker and less reliable.
+    Figure~\ref{fig:receiver-amplitude-distance} demonstrates
+    that as distance increased, the amplitude of the FFT peak
+    reduced. Signals could still be effectively recognised
+    up to 80~cm. However, at greater distances the signal
+    strength reduced and reliability also reduced.
 
     \begin{figure}[htbp]
         \centering
@@ -223,7 +220,7 @@
     \begin{subsection}{Discussion}
         The results showed that the receiver could detect the
         signal well between 20~cm and 80~cm. At larger distances
-        the signal became weaker and less reliable. This was only
+        the signal became weaker and less reliable. This was just
         a separate test of the receiver. When the complete system
         is connected we expect more challenges from the track
         power supply and signals from other trains. These could
