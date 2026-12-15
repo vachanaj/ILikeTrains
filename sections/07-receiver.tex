@@ -2,13 +2,11 @@
 \begin{section}{Receiver}
     \begin{subsection}{Method}
         \begin{subsubsection}{Receiver Coil}
-            We had two reciever coils to choose from. The first was 5~cm in diameter and had 2650 turns. It had a resistance of
-            15.54~k$\Omega$ and an inductance of 622~mH. 
+            We had two reciever coils to choose from. The first was 5~cm in diameter and had 2650 turns. It had a resistance of 15.54~k$\Omega$ and an inductance of 622~mH. 
             The second coil was 9~cm in diameter and had 1830 turns. It had a resistance of 14.15~k$\Omega$ and an inductance of 625~mH. 
             Both coils were made using 0.1~mm copper wire.
 
-            We firts measured the self-resonant frequency and inductance of both coils. We used these measured values to calculate
-            their self-capacitance. 
+            We firts measured the self-resonant frequency and inductance of both coils. We used these measured values to calculate their self-capacitance. 
             We wanted a resonance frequency of around 20~kHz. Therefore we calculated the total capacitance needed to achieve this frequency. 
             Thereafter we could calculate the external capacitor needed to adjust the resonance frequency to around 20~kHz.
 
@@ -18,8 +16,9 @@
 
 
         \begin{subsubsection}{Receiver Circuit}
-            The receiver circuit is shown in Figure~\ref{fig:receiver-schematic}. The receiver coil is connected to pins 1 and 2 of connector J1. Capacitor C1
-            and resistor R1 are connected in parallel with the coil to adjust the resonance and bandwidth of the LC circuit.
+            The receiver circuit is shown in Figure~\ref{fig:receiver-schematic}. 
+            The receiver coil is connected to pins 1 and 2 of connector J1. 
+            Capacitor C1 and resistor R1 are connected in parallel with the coil to adjust the resonance and bandwidth of the LC circuit.
 
             \begin{figure}[htbp]
                 \centering
@@ -57,8 +56,7 @@
             After amplification the receiver signals were sent to the sound card inputs.
             The built-in analog-to-digital converters (ADCs) converted the signals into digital data.
 
-            Two of the sound cards supported a maximum sampling frequency of 96~kHz while the other two supported a
-            maximum of 48~kHz. 
+            Two of the sound cards supported a maximum sampling frequency of 96~kHz while the other two supported a maximum of 48~kHz. 
             We therefore set all four sound cards to a sampling frequency of 48~kHz to use the same sampling rate for all receivers. 
             We used a USB hub to connect all four sound cards to the PC for data processing.
         \end{subsubsection}
@@ -67,8 +65,7 @@
     \begin{subsection}{Implementation}
         \begin{subsubsection}{Receiver PCB Design}
             We designed printed circuit boards (PCBs) for our receiver system and chose to use four receivers. 
-            The receiver coil is connected through connector J1 while connector J2 provides the power connections and
-            the amplified output signal. 
+            The receiver coil is connected through connector J1 while connector J2 provides the power connections and the amplified output signal. 
             The PCB layout was designed to connect all components in a compact and organized way.
             The layout is shown in Figure~\ref{fig:receiver-pcb}.
 
@@ -172,8 +169,7 @@
         \label{fig:receiver-frequency-distance}
     \end{figure}
     Figure~\ref{fig:receiver-amplitude-distance} demonstrates that as distance increased, the amplitude of the FFT peak reduced. 
-    Signals could still be effectively recognised up to 80~cm. However, at greater distances the signal
-    strength reduced and reliability also reduced.
+    Signals could still be effectively recognised up to 80~cm. However, at greater distances the signal strength reduced and reliability also reduced.
 
     \begin{figure}[htbp]
         \centering
@@ -201,8 +197,8 @@
     \begin{subsection}{Discussion}
         The results showed that the receiver could detect the signal well between 20~cm and 80~cm. 
         At larger distances the signal became weaker and less reliable. 
-        This was just a separate test of the receiver. When the complete system is connected we expect 
-        more challenges from the track power supply and signals from other trains. 
+        This was just a separate test of the receiver. 
+        When the complete system is connected we expect more challenges from the track power supply and signals from other trains. 
         These could affect the received signal and make positioning more difficult.
     \end{subsection}
 
