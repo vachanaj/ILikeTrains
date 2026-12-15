@@ -6,7 +6,7 @@
     The transmitter consists of a coil in a series resonant circuit, a full-wave rectifier, a step-down (buck) converter, an H-bridge that drives the coil, and an Arduino Nano ESP32 that generates the drive signal.
     Each train emits a magnetic field at its own frequency, and the receiver (Section~\ref{section:receiver}) measures its amplitude.
     The coil and a capacitor form the resonant circuit, which is tuned to the frequency of the train.
-    The trains are powered by the track which is also covered in this chapter.
+    The trains are powered by the track, which is also covered in this chapter.
     
     \begin{subsection}{Method}
     \subsubsection{Supply from the tracks}
@@ -30,7 +30,7 @@
     This is close to the maximum supply voltage of the H-bridge (18~V), so a small increase in the track voltage could damage it.
     The purpose of the buck converter is therefore to step the voltage down to 12~V, which has three advantages.
     First, it gives a margin to the maximum rating of the H-bridge.
-    Second, it makes the output stable, so the drive amplitude, and with it the coil current and the strength of the magnetic field, do not follow the variations of the track voltage and any fluctuations.
+    Second, it makes the output stable, so the drive amplitude, and with it the coil current and the strength of the magnetic field, do not follow the variations and fluctuations of the track voltage.
     Third, a lower drive voltage gives a lower coil current and lower voltages across the coil and the capacitor, which reduces the heating of the coil and the stress on the capacitor.
     A buck converter is used instead of a linear regulator, since it converts the voltage with little loss, while a linear regulator turns the voltage difference into heat.
     
@@ -50,8 +50,7 @@
     \subsubsection{Series resonant circuit}
     A series resonant circuit is used because its impedance is at its minimum at resonance.
     This gives the highest current through the coil for a given drive voltage.
-    A high current is desirable, since the magnetic field is proportional to the current through the coil as described in equation \ref{eq:}. 
-    \todo{add ref to eq. MNI}
+    A high current is desirable, since the magnetic field is proportional to the current through the coil as described in Equation \ref{eq:magnetic-dipole-moment}. 
     
     The alternative, a parallel resonant circuit, has its maximum impedance at resonance, which gives a low current from the drive electronics.
     The resonance frequency of the series resonant circuit is given by 
@@ -82,7 +81,7 @@
     Both coils were wound with a coil-winding machine, which rotates the spool at a controlled speed and counts the turns (Section~\ref{sec:printing}).
     The first coil is used on train~B and the second on train~A.
     
-    With the measured inductance, the capacitance that gives a resonance frequency of $f_0 = 20$~kHz is calculated from Equation~\ref{eq:resonance_frequency}, rearranged for $C$:
+    The capacitance that gives a resonance frequency of $f_0 = 20$~kHz is calculated from Equation~\ref{eq:resonance_frequency}, rearranged for $C$:
     \begin{equation}
     \label{eq:calculated_C}
        C = \frac{1}{(2\pi f_0)^2L} = \frac{1}{(2\pi \cdot 20\cdot10^3)^2 \cdot 44.5\cdot10^{-3}}  \approx 1.42~\mathrm{nF} 
@@ -90,6 +89,8 @@
     A single capacitor with exactly this value is not available, and the resonance is sharp, so a combination of standard capacitors is used instead.
     Capacitors connected in parallel add their capacitances, and capacitors connected in series give a lower capacitance than the smallest of them.
     Two capacitors of 680~pF in parallel give $C = 2 \cdot 680~\mathrm{pF} = 1.36$~nF, which is close to the calculated value.
+    This capacitance is used on train~A.
+    Train~B is tuned to a slightly higher frequency with a smaller capacitance (see the implementation).
     With this capacitance, Equation~\ref{eq:resonance_frequency} gives a resonance frequency of about 20.5~kHz.
     The coil and the wiring also have a stray capacitance, which adds to the capacitor.
     The stray capacitance of each coil was determined from the ringing of the coil alone (see the results), and is given in Table~\ref{tab:coils}.
@@ -104,7 +105,7 @@
     \begin{figure}[H]
         \centering
         \includegraphics[width=\textwidth, trim=20 170 20 70, clip]{figures/transmitter-block_diagram.drawio.pdf}
-        \caption{Block diagram over the transmitter}
+        \caption{Block diagram of the transmitter}
         \label{fig:transmitter_blockdiagram}
     \end{figure}
 
@@ -206,6 +207,8 @@
         \caption{The transmitter PCB, with the coil and the capacitor mounted on the top side. The PCB is 23~mm wide and 101~mm long.}
         \label{fig:transmitter-PCB}
     \end{figure}
+    The transmitter PCB with the coil and the capacitor mounted on it is shown in Figure~\ref{fig:transmitter-PCB}.
+    The PCB is fixed to the locomotive with 3D-printed supports.
     
     \end{subsection}
 
@@ -217,7 +220,7 @@
         \label{tab:coils}
         \resizebox{\linewidth}{!}{%
         \begin{tabular}{lcc}
-        & Train A (white coil) & Train B (beige coil) \\ \hline
+        & Train A & Train B \\ \hline
         Inductance $L$ (mH) & 43.75 & 44.5 \\
         Resistance $R$ ($\Omega$) & 563.4 & 223 \\
         Added capacitance (nF) & 1.36 & 1.225 \\
