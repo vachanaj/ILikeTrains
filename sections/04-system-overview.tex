@@ -4,230 +4,284 @@
 %
 %  Required in the preamble of main.tex (add any that are missing):
 %    \usepackage{tikz}
-%    \usetikzlibrary{positioning,arrows.meta,fit,backgrounds}
+%    \usetikzlibrary{positioning,arrows.meta,calc,fit,backgrounds,decorations.pathmorphing}
+%    \usepackage{siunitx}
 %    \usepackage{booktabs}
 %    \usepackage{tabularx}
-%    \usepackage{array}
-%    \usepackage{siunitx}
 %
-%  Labels referenced from other chapters - check that they match yours:
-%    section:related-work   (related work, Sheinker and De Angelis)
-%    section:transmitter    (transmitter chapter)
-%    section:receiver       (receiver chapter)
-%    section:positioning    (positioning algorithm chapter)
-%    section:discussion     (overall discussion)
-%    sec:printing           (3D printing chapter)
+%  Labels referenced here that must exist in the other chapters:
+%    section:transmitter  (05-transmitter.tex, exists)
+%    sec:receiver         (06-receiver.tex,  add \label{sec:receiver})
+%    sec:positioning      (07-positioning-algorithm.tex, add \label{sec:positioning})
+%    sec:printing         (08-3D-printing.tex, exists)
+%  This file defines sec:system:modular, which 08-3D-printing.tex already uses.
 %
-%  Train frequencies of the built system:
+%  Lines marked TODO need a decision or a value from the group.
 % =====================================================================
-\newcommand{\fA}{\SI{20.1}{\kilo\hertz}}   % Train A
-\newcommand{\fB}{\SI{21}{\kilo\hertz}}     % Train B
 
-\begin{section}{System overview}
-\label{section:system-overview}
+\section{System overview and requirements}
+\label{sec:system}
 
-This section describes the complete system at block level.
-It lists the requirements the system was designed against and how each one is verified.
-It then explains the main system-level design decisions, the frequency plan for the trains and the modular concept used to scale the system.
-
-The system has two halves.
-A \emph{transmitter} rides on each train and is powered from the track.
-It drives a coil with an alternating current at a frequency unique to that train.
-Stationary \emph{detector tiles} beside the track pick up the magnetic field.
-Each tile has a resonant receiver coil and an amplifier.
-The amplitude of each train's frequency at every tile is converted to a distance, and the distances are combined into a 2D position by least-squares trilateration (Section~\ref{section:positioning}).
+This section describes the system as a whole, before the parts are described in detail in the following sections.
+It presents the structure of the system, the requirements it is designed for and how each requirement is verified, the main design decisions, the frequency plan for the trains and the modular concept that lets the system grow with more receivers and trains.
 
 % ---------------------------------------------------------------------
-\subsection{Block diagram}
-\label{sec:system:block}
+\subsection{System structure}
+\label{sec:system:structure}
 
-Figure~\ref{fig:system:block} shows the system at the highest level.
-The two halves are coupled only by the magnetic near field, and there is no wired or radio link between a train and the detector side.
+The system consists of two parts, see Figure~\ref{fig:system:block}.
+Each train carries a transmitter that is powered from the track and drives a coil at a frequency that is unique to that train.
+Fixed receiver coils, placed at known positions on the layout, pick up the magnetic field.
+The received signals are amplified, digitised and processed on a PC, which estimates the position of every train.
 
 \begin{figure}[htbp]
   \centering
   \resizebox{\linewidth}{!}{%
   \begin{tikzpicture}[
       font=\footnotesize,
-      node distance=4mm and 9mm,
-      blk/.style={draw, rounded corners=2pt, align=center,
-                  minimum height=11mm, text width=22mm, fill=white},
-      sig/.style={-{Stealth[length=2mm]}, thick},
+      node distance=7mm and 9mm,
+      blk/.style={draw, rounded corners=2pt, align=center, text width=21mm,
+                  minimum height=12mm, fill=white},
+      pc/.style={blk, fill=blue!6},
+      arr/.style={-{Latex[length=2mm]}, thick},
+      pwr/.style={-{Latex[length=2mm]}, thick, red!70!black},
+      grp/.style={draw, dashed, rounded corners=4pt, inner sep=3mm},
+      lbl/.style={font=\footnotesize\bfseries, anchor=west, inner sep=2pt, fill=white},
     ]
-    \node[blk] (track) {Track\\(rail power)};
-    \node[blk, right=of track] (tx) {Transmitter\\on train $i$\\(coil at $f_i$)};
-    \node[blk, right=20mm of tx] (rx) {Receiver coils\\+ amplifiers\\($\times 4$ tiles)};
-    \node[blk, right=of rx] (adc) {Sound cards\\(ADC)};
-    \node[blk, right=of adc] (pc) {PC: FFT and\\position\\algorithm};
-    \node[blk, right=of pc] (out) {Output\\(display,\\CAN/TCP)};
+    % ---------------- transmitter chain (on each train) -----------------
+    \node[blk] (track) {Track\\pulse train\\$\approx$\SI{18}{\volt}};
+    \node[blk, right=of track] (rect) {PTC fuse +\\bridge rectifier\\$\approx$\SI{17}{\volt} DC};
+    \node[blk, right=of rect] (buck) {Buck\\converter\\\SI{12}{\volt}};
+    \node[blk, right=of buck] (hb) {H-bridge\\(DRV8220)};
+    \node[blk, right=of hb] (lc) {Series LC\\transmitter coil};
+    \node[blk, below=of buck] (esp) {Arduino Nano\\ESP32\\(PWM at $f_i$)};
 
-    \draw[sig] (track) -- (tx);
-    \draw[sig, dashed] (tx) -- node[above]{magnetic} node[below]{field} (rx);
-    \draw[sig] (rx) -- (adc);
-    \draw[sig] (adc) -- (pc);
-    \draw[sig] (pc) -- node[above]{$(x,y)_i$} (out);
+    \draw[pwr] (track) -- (rect);
+    \draw[pwr] (rect) -- (buck);
+    \draw[pwr] (buck) -- (hb);
+    \draw[pwr] (rect.south) |- (esp.west);
+    \draw[arr] (esp.east) -| node[pos=0.3, above, align=center, font=\scriptsize]{PWM +\\inverted PWM} (hb.south);
+    \draw[arr] (hb) -- node[above, font=\scriptsize]{$\pm$\SI{12}{\volt}} (lc);
+
+    \begin{scope}[on background layer]
+      \node[grp, fit=(track)(rect)(buck)(hb)(lc)(esp)] (txgrp) {};
+    \end{scope}
+    \node[lbl] at ([xshift=3mm]txgrp.north west) {On each train: transmitter (Section~\ref{section:transmitter})};
+
+    % ---------------- receiver chain (fixed) ----------------------------
+    \node[blk, below=32mm of lc] (rxc) {Receiver coil\\+ LC tuning\\(C1, R1)};
+    \node[blk, left=of rxc] (amp) {Amplifier\\(MCP6001)\\+ AC coupling};
+    \node[blk, left=of amp] (adc) {ADC\\(sound card,\\\SI{48}{\kilo\hertz})};
+    \node[pc, left=of adc] (fft) {FFT per\\channel: one\\peak per train};
+    \node[pc, left=of fft] (alg) {Amplitude to\\distance + least-\\squares trilateration};
+    \node[blk, below=10mm of alg] (out) {Output: live\\display; CAN/TCP\\(planned)};
+
+    \draw[arr] (rxc) -- (amp);
+    \draw[arr] (amp) -- (adc);
+    \draw[arr] (adc) -- node[above, font=\scriptsize]{USB} (fft);
+    \draw[arr] (fft) -- (alg);
+    \draw[arr] (alg) -- node[pos=0.65, right, font=\scriptsize]{$(x,y)$ per train} (out);
+
+    \begin{scope}[on background layer]
+      \node[grp, fit=(rxc)(amp)(adc)] (tile) {};
+      \node[grp, fit=(fft)(alg), fill=blue!2] (pcgrp) {};
+    \end{scope}
+    \node[lbl] at ([xshift=3mm]tile.north west) {Detector tile, $\times 4$ (Section~\ref{sec:receiver})};
+    \node[lbl] at ([xshift=3mm]pcgrp.north west) {PC (Section~\ref{sec:positioning})};
+
+    % ---------------- magnetic coupling ---------------------------------
+    \draw[-{Latex[length=2.5mm]}, very thick, blue!60!black,
+          decorate, decoration={snake, amplitude=1.2mm, segment length=4mm, post length=3mm}]
+      (lc.south) -- node[left, align=right, text=blue!60!black]{magnetic\\field at $f_i$} (rxc.north);
+
+    % legend
+    \draw[pwr] ($(out.east)+(10mm,2mm)$) -- ++(8mm,0) node[right, text=black]{power};
+    \draw[arr] ($(out.east)+(10mm,-3mm)$) -- ++(8mm,0) node[right]{signal};
   \end{tikzpicture}}
-  \caption{System-level block diagram.
-  The dashed arrow is the magnetic coupling between a train and the detector tiles.}
+  \caption{Block diagram of the complete system.
+  Top: the transmitter on each train.
+  Bottom: one of the identical detector tiles and the processing on the PC.
+  The microcontroller is supplied directly from the rectifier, since it has its own regulator, and the H-bridge is supplied from the buck converter.}
   \label{fig:system:block}
 \end{figure}
 
-The transmitter is described in Section~\ref{section:transmitter}, which also gives its own block diagram.
-It rectifies the track voltage and drives a series LC coil through an H-bridge at the train's frequency.
-The receiver circuit is described in Section~\ref{section:receiver}.
-Each tile has a resonant coil and an MCP6001 amplifier, whose output is sampled by a USB sound card and processed on a PC.
+The signal path is as follows.
+The track supplies a pulse train of about \SI{18}{\volt} that changes polarity and also carries the digital control commands.
+On the train, the voltage is rectified and stepped down to \SI{12}{\volt} by a buck converter.
+The microcontroller generates a square wave at the frequency $f_i$ of the train, and an H-bridge drives the series resonant LC circuit with it.
+The coil then produces an alternating magnetic field at $f_i$.
+
+The field induces a voltage in each receiver coil.
+The receiver coil is tuned to resonance near the transmitter frequencies, and the signal is amplified by an operational amplifier and digitised by a sound card.
+On the PC, an FFT of each receiver channel gives one peak per train, and the height of the peak is a measure of the field strength from that train at that receiver.
+A calibration curve converts the amplitude to a distance, and the position of each train is found by least-squares trilateration (Section~\ref{sec:positioning}).
+The positions are shown live on the PC when the program is running.
+They were also to be sent to the Arrowhead control system over CAN or TCP, but this integration was not completed (Section~2.2).
 
 % ---------------------------------------------------------------------
 \subsection{Requirements}
-\label{sec:system:req}
+\label{sec:system:requirements}
 
-Table~\ref{tab:system:req} lists the system requirements, how each one is verified and its status at the end of the project.
+The requirements on the system and how each is verified are listed in Table~\ref{tab:system:requirements}.
+The results of the verification are discussed in Section~\ref{sec:overall-discussion}.
+% TODO: add \label{sec:overall-discussion} to 09-overall-discussion.tex, or change this reference.
 
 \begin{table}[htbp]
   \centering
-  \caption{System requirements and verification.}
-  \label{tab:system:req}
+  \caption{System requirements and how they are verified.}
+  \label{tab:system:requirements}
   \footnotesize
   \renewcommand{\arraystretch}{1.25}
-  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{6mm}
-                                  >{\raggedright\arraybackslash}p{27mm}
-                                  >{\raggedright\arraybackslash}X
-                                  >{\raggedright\arraybackslash}p{26mm}@{}}
+  \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}p{0.27\linewidth}>{\raggedright\arraybackslash}X@{}}
     \toprule
-    ID & Requirement & Verification method & Status \\
+    ID & Requirement & Verification \\
     \midrule
-    R1 & Radial position error $\le$ \SI{5}{\centi\meter} in the track plane
-       & Place the train at known positions, both calibration points and points not used in calibration, and while it drives along the track.
-         Compare the estimated and true positions and report the mean and maximum radial error.
-       & Not met; see Section~\ref{section:positioning} \\
-    R2 & Modular and scalable: identical detector tiles that can be added without redesign
-       & Build all receivers from the same PCB and coil design.
-         Add or remove a tile by changing only its position and calibration entry, then rerun the positioning test.
-       & Met for four tiles \\
-    R3 & No battery on the train; the transmitter is powered from the track
-       & Inspect the transmitter hardware for energy storage other than the smoothing capacitor.
-         Operate the transmitter from track power alone and check that it transmits.
-       & Met: no battery; transmitter runs from track power (Section~\ref{section:transmitter}).
-         Behaviour during loss of rail contact not tested \\
-    R4 & Several trains told apart: 2 now, about 8 later
-       & Switch on two transmitters at once and check that each appears as a separate FFT peak with no crosstalk in the estimated positions.
-       & Not demonstrated: two frequencies assigned, simultaneous operation not measured \\
-    R5 & Transmitter frequency $f < \SI{125}{\kilo\hertz}$
-       & Measure the output frequency of each transmitter.
-       & Met: \fA{} and \fB{} measured (Section~\ref{section:transmitter}) \\
-    R6 & Positions published over CAN or TCP
-       & Receive the position messages on a separate client.
-         Check the message format, train ID and update rate.
-       & Not met: positions shown locally only; Arrowhead integration not completed \\
+    R1 & Radial position error of at most \SI{5}{\centi\meter} in 2D.
+       & The train is placed at known positions, both at calibration points and at points not used for calibration, and the estimated position is compared with the true position. The radial error $\sqrt{\Delta x^2 + \Delta y^2}$ is calculated for each point (Section~\ref{sec:positioning}). \\
+    R2 & Modular and scalable: receivers and trains can be added without redesigning the system.
+       & Inspection: all detector tiles are built from the same coil, PCB and stand, and every transmitter from the same PCB and spool. Demonstration: a tile is added or moved, and only its position and calibration are changed. \\
+    R3 & No battery on the trains; the transmitter is powered from the track.
+       & The transmitter is run from the track supply and from a laboratory supply, and the transmitted signal is compared. The power drawn by the transmitter is measured (Section~\ref{section:transmitter}). \\
+    R4 & Two trains tracked at the same time now, about eight in the future.
+       & Two trains: both transmitters run at the same time and the FFT of each receiver shows two separate peaks, which give one position per train. Eight trains: analysis of the frequency plan, the receiver bandwidth and the sampling rate (Section~\ref{sec:system:frequencies}). \\
+    R5 & Transmitter frequency below \SI{125}{\kilo\hertz}.
+       % TODO: state where the 125 kHz limit comes from.
+       & The resonance frequency of each transmitter is measured by sweeping the PWM frequency, and the received frequency is checked in the FFT. \\
+    R6 & Frequencies of different trains at least \SIrange{4}{5}{\kilo\hertz} apart.
+       & The measured transmitter frequencies are compared with the frequency plan (Table~\ref{tab:system:frequencies}). \\
+    R7 & Positions are sent out over CAN or TCP.
+       & A client, for example the Arrowhead control system, receives the position messages and the received positions are compared with those shown on the PC. \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
-Requirement R1 sets the demands on the rest of the chain.
-Because the received amplitude falls roughly with the cube of distance, a small relative amplitude error becomes a much larger distance error at the far end of a tile's range.
-The \SI{5}{\centi\meter} target therefore requires a high signal-to-noise ratio, receivers that behave identically and a dense enough tile spacing that every point on the track is close to at least three tiles.
-
 % ---------------------------------------------------------------------
-\subsection{Key design decisions and alternatives}
+\subsection{Design decisions}
 \label{sec:system:decisions}
 
-The main system-level choices are summarised below, with the alternatives we considered and the reason for each choice.
+Several choices at system level decide how the rest of the system is built.
+The main ones, and the alternatives that were considered, are described below.
 
-\paragraph{Separating trains: frequency division vs.\ time slots.}
-With time-division multiplexing, all trains share one frequency and transmit in turn.
-This needs a common clock or a sync signal sent to every train, which is unreliable without a battery when rail contact is lost.
-Each train would also be heard only part of the time, which lowers the update rate as the number of trains grows.
-With frequency division, every train transmits continuously on its own frequency.
-The trains need no coordination, a train's ID is simply its frequency, and one FFT of each tile's signal separates all trains at once.
-The cost is bandwidth, since the receiver passband and the ADC sampling rate must cover all channels.
-We chose frequency division, as used by the magnetic beacon systems in Section~\ref{section:related-work}.
+\paragraph{Continuous electromagnetic positioning instead of track sensors.}
+A simpler alternative would be to detect the train with sensors under the track.
+When a train passes a sensor, the voltage on the sensor dips, which tells that the train is at that point.
+This was rejected for two reasons.
+First, the position is only known when the train passes a sensor, so the update rate depends on how many sensors there are and how fast the train moves, and it would be too low for real-time positioning.
+Between two sensors the position is unknown.
+Second, the sensors have to be built into the track, so the system would be tied to one layout and would not be portable.
+An electromagnetic system gives a position at any point within the range of the receivers, and the receivers can be moved to a new layout.
 
-\paragraph{Active vs.\ passive transmitter on the train.}
-A passive tag, such as a resonant circuit excited by a field from the layout, would need no electronics on the train.
-However, both the excitation field and the response fall off steeply with distance, the strong excitation masks the weak response, and telling several tags apart is harder.
-An active coil driven from track power gives a much stronger, continuous signal whose frequency can be set in software.
-We chose an active transmitter.
+\paragraph{Active transmitter on the train instead of a passive tag.}
+A passive solution would put only a resonant coil on the train, which is excited by a fixed coil and picked up by the receivers, as in RFID.
+This needs no electronics on the train.
+However, the field has to travel from the fixed coil to the train and back, so the signal decreases much faster with distance than with an active transmitter, whose field decreases with the cube of the distance (Section~\ref{sec:bg-1-2-2}).
+Since the trains are powered from the track, power for an active transmitter is available without a battery, and an active transmitter was chosen.
 
-\paragraph{Transmitter on the train vs.\ receivers on the train.}
-Putting the receivers on the train and fixed beacons on the layout would require each train to carry receiver electronics and send its measurements back over a radio link.
-Putting the simple transmitter on the train keeps the moving part small and places all processing on the stationary side, where the position output is needed anyway.
+\paragraph{Transmitter on the train, receivers fixed.}
+In the systems described by De Angelis et al.\ and Sheinker et al.\ the transmitters are fixed and the receiver moves (Section~\ref{sec:bg-1-1-2}).
+This arrangement was not chosen, since every train would then need to process the received signals and calculate its own position which would require more power and space than a model locomotive has.
+Instead, the opposite was followed, where the receivers are fixed and the transmitter moves.
+% TODO: name and cite the paper with fixed receivers and moving transmitters.
+With the transmitter on the train, all signal processing is done in one place on the fixed side, and the train does not have to send any data.
+A train only needs a small transmitter and a frequency of its own, and is powered from the track.
 
-\paragraph{Signal amplitude vs.\ field direction.}
-Position can be estimated from the field direction, using biaxial or triaxial coils, or from the field magnitude at several single-axis coils.
-Direction-based methods need multi-axis coils and phase-coherent detection.
-We chose amplitude, converted to distance through an empirically calibrated curve and combined by least squares, because it works with simple single-axis coils and scales by adding tiles.
+\paragraph{Frequency division instead of time slots.}
+Several trains can share the receivers in two ways.
+With time slots, the trains transmit one after the other, for example at the same frequency.
+This requires that all trains are synchronised, so a common clock or a command over the track would be needed, and each train is only measured in its own slot, which lowers the update rate as more trains are added.
+With frequency division, every train transmits all the time at its own frequency, and the FFT of each receiver separates the trains.
+The trains then work independently, and adding a train does not lower the update rate of the others.
+The cost is that the frequencies take up bandwidth, which the receiver and the sampling rate must cover (Section~\ref{sec:system:frequencies}).
+Frequency division was chosen.
 
-\paragraph{Power from the track vs.\ battery.}
-A battery is excluded by requirement R3, so the transmitter takes its power from the rails.
-The rectifier and supply design that make this work are described in Section~\ref{section:transmitter}.
+\paragraph{Signal amplitude instead of field components or phase.}
+Sheinker et al.\ calculate the position from the field components measured by a biaxial sensor, which also needs the phase of the signals (Section~\ref{sec:bg-1-5-4}).
+Here a single-axis coil is used and only the amplitude of the signal is measured.
+The amplitude is converted to a distance with a calibration curve, as done by De Angelis et al.\ (Section~\ref{sec:bg-1-5-1}).
+This keeps the receivers simple and identical, at the cost of a calibration for each train and receiver.
 
-\paragraph{Operating frequency.}
-The frequency was chosen where the interference from the track is lowest.
-The measured track spectrum has minima at multiples of \SI{20}{\kilo\hertz} (Section~\ref{section:transmitter}), so both trains transmit just above \SI{20}{\kilo\hertz}.
-The \SI{24}{\kilo\hertz} Nyquist limit of the \SI{48}{\kilo\hertz} sound cards is a constraint on this choice rather than its reason: it rules out the higher minima, but not the one at \SI{20}{\kilo\hertz}.
-At these frequencies the system is deep in the near field, since the wavelength even at \SI{125}{\kilo\hertz} is about \SI{2.4}{\kilo\meter}.
-The field therefore follows the quasi-static dipole model with its $1/r^3$ fall-off.
+\paragraph{Resonant coils.}
+Both the transmitter and the receiver coils are resonant.
+In the transmitter, a series resonant circuit gives the highest coil current for a given drive voltage (Section~\ref{section:transmitter}).
+In the receiver, resonance raises the signal near the transmitter frequencies and attenuates other frequencies, including much of the interference from the track.
+The receiver bandwidth must still cover all train frequencies, which is set with R1 (Section~\ref{sec:receiver}).
 
-\paragraph{ADC: sound cards vs.\ dedicated ADC.}
-Because of the time available, four USB sound cards were used instead of a multichannel ADC; their limitations are discussed in Sections~\ref{section:receiver} and~\ref{section:discussion}.
+\paragraph{Sound cards instead of dedicated ADCs.}
+Because of the limited time, the receiver signals are digitised with USB sound cards instead of a dedicated ADC (Section~2.2).
+This limits the sampling rate to \SI{48}{\kilo\hertz}, which limits the usable frequencies, as described below.
 
 % ---------------------------------------------------------------------
 \subsection{Frequency plan}
-\label{sec:system:freq}
+\label{sec:system:frequencies}
 
-Table~\ref{tab:system:freq} shows the frequencies of the two trains.
-Both lie just above the track interference minimum at \SI{20}{\kilo\hertz} and below the \SI{24}{\kilo\hertz} Nyquist limit of the sound cards.
-The channels are \SI{0.9}{\kilo\hertz} apart.
-This spacing must be wide enough for the two peaks to fall in separate FFT bins, with a margin for drift in the ESP32 oscillator.
-The FFT bin width is $f_s/N$, so the FFT length $N$ must be chosen to resolve the two channels.
+The transmitter frequencies are chosen from four limits.
+\begin{itemize}
+  \item \textbf{Interference from the track.} The spectrum of the track voltage has minima at multiples of \SI{20}{\kilo\hertz} (Section~\ref{section:transmitter}), so \SI{20}{\kilo\hertz} is a good frequency for the first train.
+  \item \textbf{Sampling rate.} With a sampling rate of \SI{48}{\kilo\hertz}, only frequencies below \SI{24}{\kilo\hertz} can be measured, and the anti-aliasing filter of a sound card already attenuates the signal somewhat below this frequency.
+        % TODO: check the actual passband of the sound cards used.
+  \item \textbf{Separation.} The frequencies of two trains must be at least \SIrange{4}{5}{\kilo\hertz} apart (R6). The separation is much larger than the bandwidth of a transmitter, $f_0/Q \approx \SI{0.8}{\kilo\hertz}$, so a drift of the resonance does not bring two trains close to each other. It also allows a short FFT window, since the frequency resolution of an FFT of length $T$ is $1/T$, and a short window gives a higher update rate.
+  % TODO: confirm that this is the reason for the 4-5 kHz requirement.
+  \item \textbf{Upper limit.} All frequencies must be below \SI{125}{\kilo\hertz} (R5).
+\end{itemize}
 
-Each transmitter drives its coil with a square wave, which contains odd harmonics at $3f_i, 5f_i, \dots$.
-The third harmonics, at about \SI{60}{\kilo\hertz} and \SI{63}{\kilo\hertz}, lie far above both channels.
-They are attenuated by the transmitter's LC resonance and by the sound cards' anti-alias filters.
+The two trains that were built have the frequencies \SI{20.1}{\kilo\hertz} and \SI{21}{\kilo\hertz}, which are only \SI{0.9}{\kilo\hertz} apart and do not meet R6.
+A plan that meets R6 within the limits of the sound cards is given in Table~\ref{tab:system:frequencies}.
+% TODO: the "planned" column is a proposal; change it if the group decides otherwise.
+Train~A stays at the track minimum near \SI{20}{\kilo\hertz}, and train~B is moved \SI{5}{\kilo\hertz} down to \SI{15}{\kilo\hertz}, since a frequency \SI{5}{\kilo\hertz} higher would be above the range of the sound cards.
+The track interference is higher at \SI{15}{\kilo\hertz} than at the minimum, which should be checked in the spectrum.
+For train~B the new frequency only requires new capacitors and a new PWM frequency: with $L = \SI{44.5}{\milli\henry}$, Equation~\ref{eq:resonance_frequency} gives a total capacitance of about \SI{2.53}{\nano\farad}, or about \SI{2.46}{\nano\farad} added to the stray capacitance of the coil.
+The receiver bandwidth must then cover \SIrange{15}{20}{\kilo\hertz}.
 
 \begin{table}[htbp]
   \centering
   \caption{Frequency plan for the two trains.}
-  \label{tab:system:freq}
+  \label{tab:system:frequencies}
   \footnotesize
   \begin{tabular}{@{}lccc@{}}
     \toprule
-    Train & Frequency & Spacing & 3rd harmonic \\
+    Train & As built & Planned & Added capacitance (planned) \\
     \midrule
-    A & \fA & -- & \SI{60.3}{\kilo\hertz} \\
-    B & \fB & \SI{0.9}{\kilo\hertz} & \SI{63}{\kilo\hertz} \\
+    A  & \SI{20.1}{\kilo\hertz} & \SI{20}{\kilo\hertz} & \SI{1.36}{\nano\farad} (unchanged) \\
+    B  & \SI{21}{\kilo\hertz}   & \SI{15}{\kilo\hertz} & $\approx$\SI{2.46}{\nano\farad} \\
+    \midrule
+    Separation     & \SI{0.9}{\kilo\hertz}  & \SI{5}{\kilo\hertz}  & \\
     \bottomrule
   \end{tabular}
 \end{table}
 
-The receiver coils resonate just below \SI{20}{\kilo\hertz}, so both channels lie on the upper flank of the resonance.
-The \fB{} channel therefore receives somewhat less gain than the \fA{} channel, which can be compensated by calibrating each train separately.
-
-More trains could be added as further narrow channels near \SI{20}{\kilo\hertz}, as long as they stay below the Nyquist limit and within the passband of the receivers.
-Channels near the higher interference minima would need a faster ADC, and would have to avoid the harmonics of the \SI{20}{\kilo\hertz} channels.
-This is discussed as a future improvement in Section~\ref{section:discussion}.
+About eight trains with \SIrange{4}{5}{\kilo\hertz} between them need a band of about \SIrange{30}{35}{\kilo\hertz}, for example from \SI{20}{\kilo\hertz} to about \SI{55}{\kilo\hertz}.
+This is well below \SI{125}{\kilo\hertz}, but it cannot be sampled with the present sound cards.
+It needs an ADC with a sampling rate of more than twice the highest frequency, in practice about \SI{150}{\kilo\hertz} or more, and a receiver whose bandwidth covers the whole band, for example with a lower quality factor or without a resonant receiver coil.
+Only some of these frequencies fall on the minima of the track spectrum at \SI{20}{\kilo\hertz} and \SI{40}{\kilo\hertz}, so the others will see more interference from the track.
 
 % ---------------------------------------------------------------------
 \subsection{Modular concept}
 \label{sec:system:modular}
 
-The detector side is built from identical \emph{detector tiles}.
-A tile is the smallest repeatable unit and contains:
+The system is built from two kinds of repeatable units: detector tiles on the fixed side and transmitters on the trains.
+
+\paragraph{Detector tile.}
+A detector tile is one receiver and contains
 \begin{itemize}
-  \item a receiver coil of 1830 turns of \SI{0.1}{\milli\meter} copper wire on a printed \SI{90}{\milli\meter} spool, raised on a printed stand to the height of the transmitter coils (Section~\ref{sec:printing});
-  \item the receiver PCB, with the LC tuning network, the MCP6001 amplifier and a connector for power and the analog output;
-  \item one ADC channel, currently one sound card input;
-  \item a configuration entry with the tile's $(x,y)$ position on the layout and its voltage--distance calibration curve.
+  \item a receiver coil (\SI{90}{\milli\meter} core, 1830 turns) on a printed spool (Section~\ref{sec:printing}),
+  \item a printed stand of \SI{38}{\milli\meter} that puts the coil at the same height as the transmitter coils,
+  \item a receiver PCB with the LC tuning (C1, R1) and the amplifier (Section~\ref{sec:receiver}),
+  \item one ADC channel, at present one sound card,
+  \item its position $(x_i, y_i)$ in the coordinate system of the layout and its calibration curves.
 \end{itemize}
-No tile knows about any other tile, and every tile measures all train frequencies at once.
-The positioning algorithm only needs a list of tiles, each with a position, a calibration curve and the amplitudes it reports.
-Tiles should be placed so that every point of the track is within the reliable range of at least three tiles.
+All tiles are identical, so the same parts and the same software are used for each tile.
+The prototype uses four tiles.
 
-\paragraph{Adding trains.}
-A new train gets a copy of the transmitter board and is assigned the next free frequency from the frequency plan.
-The frequency is set in the ESP32 firmware.
-On the detector side, the train is added by including its frequency in the list of FFT bins to evaluate and recording its calibration.
-No hardware on the layout changes.
-The number of trains is limited by the available band (Section~\ref{sec:system:freq}), not by the number of tiles.
+\paragraph{Adding a tile.}
+A tile is added by placing it on the layout, measuring its position, connecting its output to a free ADC channel and recording its calibration curve.
+The positioning algorithm uses every tile with a signal above the noise floor, so the new tile is used directly.
+More tiles extend the area that is covered and improve the accuracy, since more distances are used in the least-squares fit.
 
-\end{section}
+\paragraph{Adding a train.}
+A train is added by mounting a transmitter PCB and a transmitter coil on a printed mount on the train (Section~\ref{sec:printing}).
+The train is given a free frequency from the frequency plan.
+The capacitors of the LC circuit are chosen for that frequency, and the PWM frequency is set in the firmware of the microcontroller.
+Since every receiver already computes the full spectrum, the new train appears as a new peak in the FFT, and no hardware is added on the receiver side.
+Each new train must be calibrated, since the transmitters are not identical: the two coils that were built have resistances that differ by a factor of 2.5, which gives different field strengths (Section~\ref{section:transmitter}).
+
+The limits to how far the system can grow are the number of ADC channels, the frequency band that the receivers and the ADC can cover (Section~\ref{sec:system:frequencies}) and the computing time for the FFTs on the PC.
