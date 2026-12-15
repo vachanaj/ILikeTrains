@@ -1,22 +1,302 @@
 \newpage
 \begin{section}{Transmitter}
+    \label{section:transmitter}
 
+    This chapter describes the design and implementation of the transmitter that is mounted on each train.
+    The transmitter consists of a coil in a series resonant circuit, a full-wave rectifier, a step-down (buck) converter, an H-bridge that drives the coil, and an Arduino Nano ESP32 that generates the drive signal.
+    Each train emits a magnetic field at its own frequency, and the receiver (Section~\ref{section:receiver}) measures its amplitude.
+    The coil and a capacitor form the resonant circuit, which is tuned to the frequency of the train.
+    The trains are powered by the track, which is also covered in this chapter.
+    
     \begin{subsection}{Method}
-    The transmitter is responsible for sending signals from the train, making it possible to locate and track the train's position remotely.
-    The transmitter recives power from the track (see Section~\ref{sec:Power supply from track}) and uses the power to generate a electromagnetic frequency.
-    The frequency generated is then picked up by recivers and the amplitude of the frequency is used to triangulate the trains possition.
+    \subsubsection{Supply from the tracks}
+    The trains do not carry any batteries, but are powered through the tracks, so the transmitter must work with the voltage that is supplied there.
+    When a locomotive was opened, the track voltage was found exposed on its original circuit board, and the transmitter is connected to it there.
+    The voltage between the rails and the center conductor of the track was recorded with an oscilloscope.
+    It is not a steady DC voltage, but a pulse train that changes polarity, with an amplitude of about 18~V.
+    The same signal carries the digital control commands to the trains, where the information is contained in the widths of the pulses, see figure~\ref{fig:track-voltage}.
+
+    \begin{figure}[h]
+        \centering
+        \includegraphics[width=0.8\linewidth]{figures/transmitter-recorded_track_voltage_and_FFT.png}
+        \caption{Voltage between the rails and the center conductor, recorded with an oscilloscope, together with its frequency spectrum (FFT). The voltage is a pulse train that alternates in polarity with an amplitude of about 18~V.}
+        \label{fig:track-voltage}
+    \end{figure}
+
+    This gives two requirements for the supply of the transmitter.
+    First, since the polarity changes, the voltage must be rectified, so that the electronics always get a DC voltage with the same polarity.
+    A bridge rectifier is used for this, since it works for both polarities.
+    Second, the rectified voltage is about 17~V, and it varies with the track voltage.
+    This is close to the maximum supply voltage of the H-bridge (18~V), so a small increase in the track voltage could damage it.
+    The purpose of the buck converter is therefore to step the voltage down to 12~V, which has three advantages.
+    First, it gives a margin to the maximum rating of the H-bridge.
+    Second, it makes the output stable, so the drive amplitude, and with it the coil current and the strength of the magnetic field, do not follow the variations and fluctuations of the track voltage.
+    Third, a lower drive voltage gives a lower coil current and lower voltages across the coil and the capacitor, which reduces the heating of the coil and the stress on the capacitor.
+    A buck converter is used instead of a linear regulator, since it converts the voltage with little loss, while a linear regulator turns the voltage difference into heat.
+    
+
+    
+    \subsubsection{Choice of frequency}
+    The digital control signal on the tracks is a source of interference for the receivers, so the transmitter frequency should be chosen where this signal has as little power as possible.
+    The spectrum of the recorded track voltage was calculated with a Fourier transform (Figure~\ref{fig:track-voltage}).
+    The spectrum has minima at multiples of 20~kHz (20, 40, 60~kHz and so on), which are tens of decibels below the surrounding peaks.
+    The transmitter is therefore designed for a frequency around 20~kHz.
+
+    It would be possible to use the next minimum at 40~kHz, but then the H-bridge, the coil and the receiver would all have to work at twice the frequency.
+    This would increase the switching losses and the required sampling rate, and it would make the signal processing and the filtering more difficult.
+    According to the Nyquist criterion, the received signal must be sampled at more than twice its frequency, which for the two trains at 20.1 and 21~kHz means more than 42~kHz.
+    
+
+    \subsubsection{Series resonant circuit}
+    A series resonant circuit is used because its impedance is at its minimum at resonance.
+    This gives the highest current through the coil for a given drive voltage.
+    A high current is desirable, since the magnetic field is proportional to the current through the coil as described in Equation \ref{eq:magnetic-dipole-moment}. 
+    
+    The alternative, a parallel resonant circuit, has its maximum impedance at resonance, which gives a low current from the drive electronics.
+    The resonance frequency of the series resonant circuit is given by 
+    \begin{equation}
+    \label{eq:resonance_frequency}
+    f_0 = \frac{1}{2\pi \sqrt{LC}} ,
+    \end{equation}
+    where $L$ is the inductance of the coil and $C$ is the capacitance of the capacitor.
+    
+    \subsubsection{Coil design}
+    The inductance depends on the number of turns and the coil geometry: the diameter, length and number of layers.
+    The thickness of the wire decides how many turns fit in the winding~\cite{wheeler1928simple}.
+    The inductance can only be estimated with approximate formulas, and it is even more difficult to find the combination of parameters that is optimal for the application.
+    The magnetic field also depends on the current through the coil, which in turn depends on the inductance and the resistance of the coil.
+    The optimal combination is therefore hard to determine.
+    Instead, a first coil was built and evaluated, with the intention to improve the design if the measurements show that this is necessary.
+
+    The first transmitter coil was wound with 1700 turns of enamelled copper wire with a diameter of 0.1~mm.
+    The coil has an outer diameter of 23~mm, an inner diameter of 17.5~mm, and an axial length of 12~mm.
+    The resistance and the inductance of the coil were measured with an LCR meter.
+    The wire is only 0.1~mm thick and could not be connected directly, so the insulation at the ends was sanded off with sandpaper and thicker wires were soldered to the ends of the coil.
+    The measurements gave $R = 223~\Omega$ and $L = 44.5$~mH.
+
+    The size of the coil is limited by the space on the train, so the coil could not be made larger.
+    With the measured inductance, the coil could be tuned to resonate at the desired frequency of about 20~kHz with capacitors of standard values (see below).
+    The design was therefore kept.
+    Since each train needs its own coil, a second coil was wound on an identical spool with the same number of turns and the same dimensions.
+    Both coils were wound with a coil-winding machine, which rotates the spool at a controlled speed and counts the turns (Section~\ref{sec:printing}).
+    The first coil is used on train~B and the second on train~A.
+    
+    The capacitance that gives a resonance frequency of $f_0 = 20$~kHz is calculated from Equation~\ref{eq:resonance_frequency}, rearranged for $C$:
+    \begin{equation}
+    \label{eq:calculated_C}
+       C = \frac{1}{(2\pi f_0)^2L} = \frac{1}{(2\pi \cdot 20\cdot10^3)^2 \cdot 44.5\cdot10^{-3}}  \approx 1.42~\mathrm{nF} 
+    \end{equation}
+    A single capacitor with exactly this value is not available, and the resonance is sharp, so a combination of standard capacitors is used instead.
+    Capacitors connected in parallel add their capacitances, and capacitors connected in series give a lower capacitance than the smallest of them.
+    Two capacitors of 680~pF in parallel give $C = 2 \cdot 680~\mathrm{pF} = 1.36$~nF, which is close to the calculated value.
+    This capacitance is used on train~A.
+    Train~B is tuned to a slightly higher frequency with a smaller capacitance (see the implementation).
+    With this capacitance, Equation~\ref{eq:resonance_frequency} gives a resonance frequency of about 20.5~kHz.
+    The coil and the wiring also have a stray capacitance, which adds to the capacitor.
+    The stray capacitance of each coil was determined from the ringing of the coil alone (see the results), and is given in Table~\ref{tab:coils}.
+    The resonance frequency of the complete transmitter was then found by sweeping the PWM frequency of the microcontroller (see the results).
 
     \end{subsection}
+
     \begin{subsection}{Implementation}
-        The frequency is generated using a ESP32 and a H-bridge hooked up to a coil. 
-        The power from the track is rectified using a full bridge rectifier with a capacitor, 
-        then sent to a buck converter to steady and lower the voltage for the H-bridge
+     The transmitter is implemented on a single PCB that is mounted on the train.
+     The structure is shown in Figure~\ref{fig:transmitter_blockdiagram}.
 
+    \begin{figure}[H]
+        \centering
+        \includegraphics[width=\textwidth, trim=20 170 20 70, clip]{figures/transmitter-block_diagram.drawio.pdf}
+        \caption{Block diagram of the transmitter}
+        \label{fig:transmitter_blockdiagram}
+    \end{figure}
+
+    \subsubsection{Power supply}
+    The track supply first passes through a resettable PTC fuse rated for 30~V.
+    If the current becomes too high, the fuse heats up, and its resistance increases sharply, which limits the current.
+    After the fuse, the supply passes through a bridge rectifier. 
+    The bridge consists of four Schottky diodes (CRS15I40A), which have a low voltage drop of at most 0.55~V, so the loss is small.
+    The diodes withstand a reverse voltage of 40~V, which is more than twice the amplitude of the track voltage.
+    The rectifier is needed because the voltage on the tracks changes polarity, while the electronics require a DC voltage.
+    A 220~\textmu F aluminium electrolytic capacitor (ESW227M035AG4AA, rated for 35~V) smooths the rectified voltage.
+    A TVS diode (SMAJ20A) protects the electronics against voltage spikes by starting to conduct above 22~V and limiting the voltage to at most 32.4~V.
+    The rectified voltage, measured on train~A with an oscilloscope, is shown in Figure~\ref{fig:transmitter-rectified_signal}.
+    The DC voltage is about 17~V.
+
+    \begin{figure}[H]
+        \centering
+        \includegraphics[width=0.8\linewidth]{figures/transmitter-rectified_signal_20,1.PNG}
+        \caption{Rectified signal from the track power supply on train A.}
+        \label{fig:transmitter-rectified_signal}
+    \end{figure}
+
+    The microcontroller is supplied directly from the output of the rectifier, since the board has its own voltage regulator.
+    The H-bridge is supplied through a buck converter (LMR14050) that steps the rectified voltage down to 12~V.
+    This keeps the supply within the maximum rating of the H-bridge (18~V) and gives a stable drive voltage even if the track voltage varies.
+    The buck converter uses a 47~\textmu H inductor (SRN6045TA-470M, rated for 1.6~A) and ceramic capacitors at its input (10~\textmu F, 50~V) and output (22~\textmu F, 16~V).
+    A jumper on the PCB can bypass the buck converter, so that the H-bridge is supplied directly from the rectifier.
+    The jumper is used for testing and as a fallback if the buck converter does not work as intended.
+    
+    \subsubsection{Signal generation and H-bridge}
+    The microcontroller generates a square wave at the desired frequency with its PWM module.
+    The signal is connected to one input of the H-bridge (DRV8220) and, through an inverter (SN74LVC1G04), to the other input. 
+    The two inputs are therefore always complementary, and only one PWM output is needed.
+    When the first input is high, the H-bridge connects the first output to the supply voltage and the second output to ground, and the other way around when the first input is low.
+    The voltage across the series connection of the coil and the capacitor is therefore a square wave that changes between $+V_M$ and $-V_M$, where $V_M$ is the supply voltage of the H-bridge.
+    An H-bridge is used since it can deliver much more current than a pin on the microcontroller, and it gives twice the voltage amplitude compared with a single half-bridge.
+
+    \subsubsection{Resonant circuit}
+    The coil and the capacitor are connected in series between the two outputs of the H-bridge, through a two-pin connector.
+    The capacitor is built from several parallel and/or series film capacitors (WIMA FKP-2, rated for 1000~V), so that the capacitance can be adjusted in steps by choosing which capacitors to mount.
+    Film capacitors have low losses and a stable capacitance, which keeps the resonance sharp and stable.
+
+    Train A has a resonance frequency of 20.1~kHz and uses two 680~pF capacitors in parallel, which gives 1.36~nF.
+    Train B has a resonance frequency of 21~kHz and uses a 1000~pF capacitor in parallel with a 150~pF capacitor and with two 150~pF capacitors in series (75~pF), which gives 1.225~nF.
+    The measured data of the two transmitters are given in Table~\ref{tab:coils}. 
+    The resonance frequency of each transmitter was determined by sweeping the PWM frequency of the microcontroller (see the results).
+
+
+    \subsubsection{Voltage across the coil and capacitor}
+    High-voltage capacitors are required because the voltage across the coil and the capacitor at resonance is much higher than the supply voltage.
+    This is a known property of series resonant circuits \cite{alexander2021fundamentals}, and it can be explained as follows.
+
+    The coil and the capacitor both store energy, which is passed back and forth between them.
+    When the current is at its maximum, the energy is stored in the magnetic field of the coil.
+    As the current decreases towards zero, the coil releases its energy and charges the capacitor, and the energy is then stored in the electric field of the capacitor.
+    Half a period later the energy returns to the coil.
+    The energy therefore oscillates between the two components.
+
+    Since the energy is only moved between the two components, the drive electronics only have to replace the energy that is lost as heat in the resistance $R$ of the coil.
+    A small drive voltage can therefore create a large current and a large voltage across each component.
+
+    The drive voltage is a square wave, which consists of a sinusoid at the drive frequency, the fundamental, and weaker sinusoids at the odd multiples of that frequency \cite[Ch.~17]{alexander2021fundamentals}.
+    The fundamental has the amplitude $V_s = 4V_M/\pi$.
+
+    Both the coil and the capacitor oppose an alternating current; this opposition is called their reactance and depends on the frequency,
+    \begin{equation}
+      \label{eq:reactance}
+      X_L = 2\pi f L , \qquad X_C = \frac{1}{2\pi f C} .
+    \end{equation}
+    At the resonance frequency the two reactances are equal in magnitude, $X_L = X_C = X$.
+    Since the reactances have opposite signs, they cancel each other in the series circuit, and the circuit impedance is only the coil resistance $R$ \cite{alexander2021fundamentals}.
+    The current is therefore limited only by the resistance,
+
+    \begin{equation}
+        \label{eq:current_resonance}
+        I = \frac{V_s}{R} ,
+    \end{equation}
+    where $V_s$ is the amplitude of the fundamental and $R$ is the total series resistance, which is dominated by the resistance of the coil.
+    The coil and the capacitor each still have the voltage $I X$ across them, which gives
+    \begin{equation}
+        \label{eq:coil_voltage}
+        V_L = V_C = I X = \frac{V_s}{R}\, 2\pi f_0 L = Q V_s , \qquad Q = \frac{2\pi f_0 L}{R} ,
+    \end{equation}
+    where $Q$ is the quality factor of the circuit \cite{alexander2021fundamentals}.
+    The voltage across the coil and the voltage across the capacitor are thus $Q$ times the source voltage.
+
+    For the first coil at 20~kHz the reactance of the coil is $X_L = 2\pi \cdot 20\cdot10^3 \cdot 44.5\cdot10^{-3} \approx 5.6$~k$\Omega$, and the resistance is $R = 223~\Omega$.
+    This gives $Q \approx 25$, so the resonance is sharp, with a bandwidth of about $f_0/Q \approx 0.8$~kHz.
+    The series resonant circuit has a low impedance only close to $f_0$, so the current is almost entirely caused by the fundamental, and the other harmonics can be neglected.
+    With $V_M = 12$~V this gives $V_s \approx 15.3$~V and a current of $I = V_s/R \approx 69$~mA.
+    The peak voltage across the coil, and across the capacitor, is then about $69~\mathrm{mA} \cdot 5.6~\mathrm{k}\Omega \approx 380$~V (calculated), which is $Q = 25$ times the amplitude of the fundamental.
+
+    \subsubsection{PCB}
+
+
+    \begin{figure}[H]
+        \centering
+        \includegraphics[width=0.8\linewidth]{figures/transmitter-PCB_mountedOnTrain.jpg}
+        \caption{The transmitter PCB, with the coil and the capacitor mounted on the top side. The PCB is 23~mm wide and 101~mm long.}
+        \label{fig:transmitter-PCB}
+    \end{figure}
+    The transmitter PCB with the coil and the capacitor mounted on it is shown in Figure~\ref{fig:transmitter-PCB}.
+    The PCB is fixed to the locomotive with 3D-printed supports.
+    
     \end{subsection}
+
     \begin{subsection}{Results}
 
+    \begin{table}[H]
+        \centering
+        \caption{Measured data of the two transmitter coils and the resonance of the transmitters.}
+        \label{tab:coils}
+        \resizebox{\linewidth}{!}{%
+        \begin{tabular}{lcc}
+        & Train A & Train B \\ \hline
+        Inductance $L$ (mH) & 43.75 & 44.5 \\
+        Resistance $R$ ($\Omega$) & 563.4 & 223 \\
+        Added capacitance (nF) & 1.36 & 1.225 \\
+        Stray capacitance (pF) & 74 & 66 \\
+        Total capacitance (nF) & 1.43 & 1.29 \\
+        Resonance frequency, measured (kHz) & 20.1 & 21 \\
+        $Q = 2\pi f L/R$ & 9.8 & 26.3 \\
+        \end{tabular}
+        }
+    \end{table}
+
+    The two coils have almost the same inductance, but the measured resistances differ by a factor of 2.5 (Table~\ref{tab:coils}).
+    The stray capacitance of each coil was determined with the coil alone, without the added capacitors.
+    The coil was connected in series with a 1~M$\Omega$ resistor to the square wave output of the oscilloscope (1~kHz).
+    Each edge of the square wave excites the coil, which then rings at its own self-resonance frequency, and this frequency was read from the oscilloscope.
+    The stray capacitance was calculated from this frequency by rearranging Equation~\ref{eq:resonance_frequency}.
+    It includes the capacitance of the oscilloscope probe, which is not subtracted.
+    The resonance frequency of the complete transmitter was determined in a second measurement, by sweeping the PWM frequency of the microcontroller and measuring the amplitude of the transmitted signal.
+    The frequency with the highest amplitude was taken as the resonance frequency, which gave 20.1~kHz for train~A and 21~kHz for train~B.
+    These agree with the resonance frequencies of 20.09~kHz and 21.00~kHz calculated from the total capacitances in Table~\ref{tab:coils}.
+
+    \begin{figure}[H]
+        \centering
+        \begin{subfigure}{0.48\linewidth}
+            \includegraphics[width=\linewidth]{figures/transmitter-20,1_pwr_supply.PNG}
+            \caption{Train A (20.1~kHz, powered by laboratory power supply)}
+        \end{subfigure}
+        \hfill
+        \begin{subfigure}{0.48\linewidth}
+            \includegraphics[width=\linewidth]{figures/transmitter-20,1_onTrack.PNG}
+            \caption{Train A (20.1~kHz, powered by track power supply)}
+        \end{subfigure}
+        \caption{Signal measured across the transmitter coil. The left figure shows the signal when the transmitter is powered by a laboratory power supply, and the right figure shows the signal when it is powered from the tracks. No difference can be seen.}
+        \label{fig:track-vs-lab}
+    \end{figure}
+
+    Both transmitters were tested with a laboratory power supply and with the supply from the tracks (Figure~\ref{fig:track-vs-lab} shows train~A).
+    No difference in the transmitted signal could be seen on the oscilloscope between the two cases (Figure~\ref{fig:track-vs-lab}).
+    The signals looked the same, but it was not possible to measure the amplitude accurately, since the signal clipped due to the high voltage and limitation of the oscilloscope.
+    With power supplied from a laboratory power supply at 17.8~V (train~A) and 17.9~V (train~B), each transmitter draws about 0.04~A, which is about 0.7~W.
+    
+    \begin{figure}[H]
+        \centering
+        \begin{subfigure}{0.48\linewidth}
+            \includegraphics[width=\linewidth]{figures/transmitter-20,1_onTrack_measured_by_receiver.PNG}
+            \caption{Train A (20.1~kHz, white coil)}
+        \end{subfigure}
+        \hfill
+        \begin{subfigure}{0.48\linewidth}
+            \includegraphics[width=\linewidth]{figures/transmitter-21_onTrack_measured_by_receiver.PNG}
+            \caption{Train B (21~kHz, beige coil)}
+        \end{subfigure}
+        \caption{Signal from the receiver coil 20~cm (centre to centre) from the transmitter, with the same oscilloscope settings.}
+        \label{fig:rx-comparison}
+    \end{figure}
+
+    The receiver coil was placed 20~cm (centre to centre) from the transmitter coil, at the same height (Figure~\ref{fig:rx-comparison}).
+    With the same settings, train~B gave a clearly higher voltage than train~A (as read from the oscilloscope, about 22~V and 8~V peak-to-peak).
+    At resonance the current is limited only by the resistance, so the coil with the higher resistance gets a lower current and a weaker field.
+    With the same drive voltage, the calculated currents are 27~mA for train~A and 69~mA for train~B, a ratio of 2.5.
+    The observed difference is consistent with this.
+    
+
     \end{subsection}
+
     \begin{subsection}{Discussion}
+
+    The resonance frequencies were found by sweeping the frequency of the microcontroller, and the quality factors in Table~\ref{tab:coils} are calculated from the measured resistances.
+    They were not verified by measuring the bandwidth of the resonance.
+    The resonance is sharp, so the PWM frequency must match the resonance frequency within a few hundred hertz, or the current drops.
+    The calculated coil voltage of about 380~V could not be verified, since the signal clipped on the oscilloscope.
+    The absolute amplitudes depend on the probe setting of the oscilloscope and should be verified; the ratio between the two trains is not affected.
+    Recording the full resonance curves of both transmitters and checking the PWM signal from the microcontroller would be the next steps.
+    The cause of the high resistance of the white coil has not been determined; a poor solder joint at the thin wire is one possibility.
+    The difference means that the two trains need separate calibration in the positioning algorithm, unless the coil is rewound.
+   
 
     \end{subsection}
 

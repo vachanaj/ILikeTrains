@@ -1,25 +1,24 @@
 \newpage
 \begin{section}{Receiver}
-
     \begin{subsection}{Method}
         \begin{subsubsection}{Receiver Coil}
-            We had two reciever coils to choose from. The first was 5~cm in diameter and had 2650 turns. It had a resistance of
-            15.54~k$\Omega$ and an inductance of 622~mH. The second coil was 9~cm in diameter and had 1830 turns. It had a resistance
-            of 14.15~k$\Omega$ and an inductance of 625~mH. Both coils were made using 0.1~mm copper wire.
+            We had two reciever coils to choose from. The first was 5~cm in diameter and had 2650 turns. It had a resistance of 15.54~k$\Omega$ and an inductance of 622~mH. 
+            The second coil was 9~cm in diameter and had 1830 turns. It had a resistance of 14.15~k$\Omega$ and an inductance of 625~mH. 
+            Both coils were made using 0.1~mm copper wire.
 
-            We firts measured the self-resonant frequency and inductance of both coils. We used these measured values to calculate
-            their self-capacitance. We wanted a resonance frequency of around 20~kHz. Therefore we calculated the total capacitance
-            needed to achieve this frequency. Thereafter we could calculate the external capacitor needed to adjust the resonance 
-            frequency to around 20~kHz.
+            We firts measured the self-resonant frequency and inductance of both coils. We used these measured values to calculate their self-capacitance. 
+            We wanted a resonance frequency of around 20~kHz. Therefore we calculated the total capacitance needed to achieve this frequency. 
+            Thereafter we could calculate the external capacitor needed to adjust the resonance frequency to around 20~kHz.
 
-            For the 5~cm coil we used a 67~pF capacitor and obtained a resonance frequency of around 20~kHz. We chose the 9~cm coil
-            for our receiver. Its resonance frequency was just below 20~kHz.
+            For the 5~cm coil we used a 67~pF capacitor and obtained a resonance frequency of around 20~kHz. We chose the 9~cm coil for our receiver. 
+            Its resonance frequency was just below 20~kHz.
         \end{subsubsection}
 
 
         \begin{subsubsection}{Receiver Circuit}
-            The receiver circuit is shown in Figure~\ref{fig:receiver-schematic}. The receiver coil is connected to pins 1 and 2 of connector J1. Capacitor C1
-            and resistor R1 are connected in parallel with the coil to adjust the resonance and bandwidth of the LC circuit.
+            The receiver circuit is shown in Figure~\ref{fig:receiver-schematic}. 
+            The receiver coil is connected to pins 1 and 2 of connector J1. 
+            Capacitor C1 and resistor R1 are connected in parallel with the coil to adjust the resonance and bandwidth of the LC circuit.
 
             \begin{figure}[htbp]
                 \centering
@@ -39,42 +38,35 @@
                 \label{fig:receiver-schematic}
             \end{figure}
 
-            Capacitor C1 is used to compensate for the coil's self-capacitance and and adjust the resonance frequency to around 20~kHz. Resistor R1 is used to adjust the bandwidth. 
+            Capacitor C1 is used to compensate for the coil's self-capacitance and and adjust the resonance frequency to around 20~kHz. 
+            Resistor R1 is used to adjust the bandwidth. 
+            The received signal is then passed through capacitor C2 to an MCP6001 operational amplifier in a non-inverting configuration. 
+            Since the received signal is weak it needs to be amplified. 
 
-            The received signal is then passed through capacitor C2 to an MCP6001 operational amplifier in a non-inverting configuration. Since the received signal is weak it needs to be amplified. 
-
-            The amplifier gain can be adjusted by selecting suitable
-            values for resistors R2 and R3 together with capacitor C4.
-            Resistors R4 and R5 provide the DC bias voltage for the
-            amplifier. Their values were also chosen to provide a
-            relatively high input resistance to avoid loading the LC circuit.
-            Finally capacitor C3 removes the DC offset from the
-            amplified output signal.
+            The amplifier gain can be adjusted by selecting suitable values for resistors R2 and R3 together with capacitor C4.
+            Resistors R4 and R5 provide the DC bias voltage for the amplifier. 
+            Their values were also chosen to provide a relatively high input resistance to avoid loading the LC circuit.
+            Finally capacitor C3 removes the DC offset from the amplified output signal.
         \end{subsubsection}
 
 
 
         \begin{subsubsection}{Analog to Digital Conversion}
-             We used four sound cards to convert the received analog
-            signals into digital samples. After amplification the
-            receiver signals were sent to the sound card inputs.
-            The built-in analog-to-digital converters (ADCs) converted
-            the signals into digital data.
+            We used four sound cards to convert the received analog signals into digital samples. 
+            After amplification the receiver signals were sent to the sound card inputs.
+            The built-in analog-to-digital converters (ADCs) converted the signals into digital data.
 
-             Two of the sound cards supported a maximum sampling
-            frequency of 96~kHz while the other two supported a
-            maximum of 48~kHz. We therefore set all four sound cards
-            to a sampling frequency of 48~kHz to use the same sampling
-            rate for all receivers. We used a USB hub to connect all four sound cards to the PC for data processing.
+            Two of the sound cards supported a maximum sampling frequency of 96~kHz while the other two supported a maximum of 48~kHz. 
+            We therefore set all four sound cards to a sampling frequency of 48~kHz to use the same sampling rate for all receivers. 
+            We used a USB hub to connect all four sound cards to the PC for data processing.
         \end{subsubsection}
     \end{subsection}
 
     \begin{subsection}{Implementation}
         \begin{subsubsection}{Receiver PCB Design}
-            We designed printed circuit boards (PCBs) for our receiver system and chose to use four receivers. The receiver coil is connected through connector J1
-            while connector J2 provides the power connections and
-            the amplified output signal. The PCB layout was designed
-            to connect all components in a compact and organized way.
+            We designed printed circuit boards (PCBs) for our receiver system and chose to use four receivers. 
+            The receiver coil is connected through connector J1 while connector J2 provides the power connections and the amplified output signal. 
+            The PCB layout was designed to connect all components in a compact and organized way.
             The layout is shown in Figure~\ref{fig:receiver-pcb}.
 
             \begin{figure}[htbp]
@@ -97,9 +89,8 @@
         \end{subsubsection}
 
         \begin{subsubsection}{Receiver Placement and 3D-Printed Holders}
-            We used four receiver coils placed at different fixed
-            positions on the test board. The receiver placement
-            is shown in Figure~\ref{fig:receiver-placement}.
+            We used four receiver coils placed at different fixed positions on the test board. 
+            The receiver placement is shown in Figure~\ref{fig:receiver-placement}.
 
             \begin{figure}[htbp]
                 \centering
@@ -120,11 +111,9 @@
             \end{figure}
 
             We designed and 3D-printed holders for the receiver coils.
-            These holders made it easier to wind the copper wire and
-            keep the coils in a circular shape. We also 3D-printed cylindrical supports to raise the
-            receiver coils to the same height as the transmitter coils.
-            The 3D-printed holder and support
-            are shown in Figure~\ref{fig:receiver-holder}.
+            These holders made it easier to wind the copper wire and keep the coils in a circular shape. 
+            We also 3D-printed cylindrical supports to raise the receiver coils to the same height as the transmitter coils.
+            The 3D-printed holder and support are shown in Figure~\ref{fig:receiver-holder}.
              \begin{figure}[htbp]
                 \centering
                 \IfFileExists{figures/receiver/receiver-holder.jpg}{
@@ -146,29 +135,20 @@
         \end{subsubsection}
     \end{subsection}
 
-
+    \newpage
     \begin{subsection}{Results}
-        We tested the receiver system separately from the model
-    train track. The transmitter was supplied by a signal
-    generator instead of the track power supply. Therefore
-    the disturbances caused by the track were not included
-    in this test. The purpose was to check whether the
-    receiver could detect and measure the transmitted signal
-    at different distances.
+    Separate testing was carried out for the receiver and model train track. 
+    Instead of using the model train track to provide power for the transmitter, a separate signal generator was used.
+    Disturbances caused by the model train track were not included in these tests. 
+    The aim of this test was to assess if the receiver could recognise and analyse signals transmitted from various distances.
 
-    The test was carried out using one receiver and one
-    sound card. The distance between the transmitter and
-    receiver was varied from 20~cm to 120~cm. The received
-    signal was sampled and processed using the Fast Fourier
-    Transform (FFT) to identify the frequency and measure
-    the signal amplitude.
+    One receiver and one sound card were used to perform this test.
+    The distance between the transmitter and receiver was changed from 20~cm to 120~cm. 
+    Received signals were analysed using a Fast Fourier Transform (FFT) to determine both the signal frequency and its strength.
 
-    Figure~\ref{fig:receiver-frequency-distance} shows
-    the identified FFT frequency at different distances.
-    The frequency stayed close to 20~kHz for all tested
-    distances. This shows that the receiver and sound card
-    could identify the transmitted signal over the tested
-    distance range.
+    Figure~\ref{fig:receiver-frequency-distance} illustrates the identified FFT frequency for various distances. 
+    As can be seen, the identified frequency remained near 20~kHz for all distances tested. 
+    This showed that both the receiver and sound card could recognise the transmitted signal over the tested distance range.
 
     \begin{figure}[htbp]
         \centering
@@ -188,13 +168,8 @@
         distances between the transmitter and receiver.}
         \label{fig:receiver-frequency-distance}
     \end{figure}
-
-    
-    Figure~\ref{fig:receiver-amplitude-distance} shows that
-    the FFT peak amplitude decreased as the distance increased.
-    The signal could be detected with reasonable strength
-    between 20~cm and 80~cm. At larger distances the signal
-    became weaker and less reliable.
+    Figure~\ref{fig:receiver-amplitude-distance} demonstrates that as distance increased, the amplitude of the FFT peak reduced. 
+    Signals could still be effectively recognised up to 80~cm. However, at greater distances the signal strength reduced and reliability also reduced.
 
     \begin{figure}[htbp]
         \centering
@@ -215,21 +190,16 @@
         \label{fig:receiver-amplitude-distance}
     \end{figure}
 
-    These results gave an early indication that the receiver
-    system could work within a limited distance range.
+    These results gave an early indication that the receiver system could work within a limited distance range.
     \end{subsection}
 
 
     \begin{subsection}{Discussion}
-        The results showed that the receiver could detect the
-        signal well between 20~cm and 80~cm. At larger distances
-        the signal became weaker and less reliable. This was only
-        a separate test of the receiver. When the complete system
-        is connected we expect more challenges from the track
-        power supply and signals from other trains. These could
-        affect the received signal and make positioning more
-        difficult.
-
+        The results showed that the receiver could detect the signal well between 20~cm and 80~cm. 
+        At larger distances the signal became weaker and less reliable. 
+        This was just a separate test of the receiver. 
+        When the complete system is connected we expect more challenges from the track power supply and signals from other trains. 
+        These could affect the received signal and make positioning more difficult.
     \end{subsection}
 
 \end{section}
