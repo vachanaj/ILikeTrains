@@ -8,9 +8,9 @@
 
     \begin{subsection}{Problem statement}
         Automated and telemetry-driven model railway operations require continuous, real-time two-dimensional positioning of multiple trains across reconfigurable layouts.
-        Given we are building an electromagnetic solution, they come with their own engineering challenges.
+        Given we are building an electromagnetic solution, it comes with its own engineering challenges.
         Our goal is to achieve a radial accuracy of 5 cm which requires a high signal-to-noise ratio (SNR) for the received signal.
-        This factor is affected by the power draw from the train setup, electromagnetic interference from the track, and the physical dimensions of electromagnets.
+        This factor is affected by the power draw from the train setup, electromagnetic interference from the track, and the physical dimensions of coils.
         Handling these constraints poses a significant challenge in the design of the system.
         Since the system should also be applicable to different scenarios, the design should be modular and scalable, allowing for easy addition of new transmitters and receivers.
         Lastly, the system should be able to distinguish between multiple trains, which requires a unique identifier for each train.
@@ -18,8 +18,9 @@
     
     \begin{subsection}{Scope/Limitations}
         The scope of this project is to design and implement a 2D indoor positioning system for model trains using electromagnetic principles and display their live positions.
-        Due to the limited time frame of the project, data acquisition is done using soundcards instead of ADCs. 
-        Error analysis  is left out. We have not evaluated whether to send out signals periodically or continuously.
+        Due to the limited time frame of the project, data acquisition is done using sound cards instead of dedicated analogue-to-digital converters.
+        A complete error analysis of the system is left out. 
+        We have not evaluated whether to send out signals periodically or continuously although our implementation sends signals continuously.
         Additionally, the system was to be integrated into the Arrowhead model train control system \cite{sdoque_systems_repo}, but due to time constraints, the integration was not completed.
     \end{subsection}
   

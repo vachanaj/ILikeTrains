@@ -13,12 +13,10 @@
 %  Photos used (paths relative to main.tex):
 %    figures/3d-print/train_mount_a.png, figures/3d-print/train_mount_b.png
 %
-%  Values not yet given in the report are set by these macros. Fill them
-%  in (and remove the \textbf{??} if you do not want them highlighted):
+%  Values used in several places are set by these macros:
 % =====================================================================
 \newcommand{\standheight}{\SI{38}{\milli\meter}}          % height of the receiver stands
 \newcommand{\txturns}{approximately 1700}                 % number of turns on the transmitter coils
-\newcommand{\txind}{\textbf{??}}                          % measured inductance of the transmitter coils
 
 % Dimension arrow style used in all drawings
 \tikzset{
@@ -138,10 +136,10 @@ The printed parts were designed to meet three needs.
 \paragraph{Give the coils their dimensions.}
 The spools fix the coils' inner diameter and keep the winding circular.
 The flanges fix the winding height according to our calculations.
-Identical spools give identical receivers, which is the basis for the identical detector tiles of the modular concept(Section~\ref{sec:system:modular}).
+Identical spools give identical receivers, which is the basis for the identical detector tiles of the modular concept (Section~\ref{sec:system:modular}).
 
 The transmitter spool had to be small enough to fit at the end of a locomotive while the receiver spools have no such limit.
-A larger receiver core encloses more flux and gives a larger induced voltage, so two receiver sizes were made and compared (Section~\ref{sec:receiver}).
+A larger receiver core encloses more flux and gives a larger induced voltage, so two receiver sizes were made and compared (Section~\ref{section:receiver}).
 Since the coils had to be connected to the transmitter and receiver chips, a hole was included in the flanges for the wire to exit and be held in place.
 
 \paragraph{Wire choice.}
@@ -220,7 +218,7 @@ They have holes through which the transmitter PCB can be fastened to the electro
 
 \paragraph{Train B.}
 The second locomotive was missing a circuit board in the same orientation as the transmitter.
-For this reason, a base plate was fitted in place of the original circuit boards and has the same footprint, \SI{10}{\milli\meter}~$\times$~\SI{24}{\milli\meter}.
+For this reason, a base plate was fitted in place of the original circuit boards and has the same footprint, \SI{101}{\milli\meter}~$\times$~\SI{24}{\milli\meter}.
 Printed supports on the base plate carry a printed deck that the transmitter PCB is mounted on (Figure~\ref{fig:printing:photos:b}).
 As there was no space for mounting the coil on the locomotive at the same end as the first locomotive, a holder was printed to fit at the end of the locomotive.
 The layout is shown schematically in Figure~\ref{fig:printing:trainmount}.
@@ -250,7 +248,7 @@ The layout is shown schematically in Figure~\ref{fig:printing:trainmount}.
       lbl/.style={align=left, font=\footnotesize}]
     \trainB
     % labels
-    \draw[thin] (10,28.5) -- (-8,28.5) node[left, lbl]{base plate\\(\SI{10}{\milli\meter}~$\times$~\SI{24}{\milli\meter}\\footprint)};
+    \draw[thin] (10,28.5) -- (-8,28.5) node[left, lbl]{base plate\\(\SI{101}{\milli\meter}~$\times$~\SI{24}{\milli\meter}\\footprint)};
     \draw[thin] (102,34) -- (128,46) node[right, lbl]{supports at the\\PCB corners};
     \draw[thin] (75,39.5) -- (75,56) node[above, lbl]{transmitter PCB};
     \draw[thin] (115,25.5) -- (128,34) node[right, lbl]{coil holder\\+ spool};
@@ -313,28 +311,40 @@ Table~\ref{tab:printing:coils} summarises the finished coils.
   winding.}
   \label{tab:printing:coils}
   \footnotesize
-  \begin{tabular}{@{}lcccc@{}}
+  \begin{tabular}{@{}lccccc@{}}
     \toprule
-    Coil & Core diameter & Outer diameter & Turns & Inductance \\
+    Coil & Core diameter & Outer diameter & Turns & Inductance & Resistance \\
     \midrule
-    Transmitter          & \SI{17.5}{\milli\meter} & \SI{23}{\milli\meter}  & $\approx$1700 & \txind \\
-    Receiver (not used)  & \SI{50}{\milli\meter}   & --                     & 2650 & \SI{622}{\milli\henry} \\
-    Receiver (used)      & \SI{90}{\milli\meter}   & \SI{100}{\milli\meter} & 1830 & \SI{625}{\milli\henry} \\
+    Transmitter, train A  & \SI{17.5}{\milli\meter} & \SI{23}{\milli\meter}  & $\approx$1700 & \SI{43.75}{\milli\henry} & \SI{563.4}{\ohm} \\
+    Transmitter, train B  & \SI{17.5}{\milli\meter} & \SI{23}{\milli\meter}  & $\approx$1700 & \SI{44.5}{\milli\henry}  & \SI{223}{\ohm} \\
+    Receiver (not used)  & \SI{50}{\milli\meter}   & --                     & 2650 & \SI{622}{\milli\henry} & \SI{15.54}{\kilo\ohm} \\
+    Receiver (used)      & \SI{90}{\milli\meter}   & \SI{100}{\milli\meter} & 1830 & \SI{625}{\milli\henry} & \SI{14.15}{\kilo\ohm} \\
     \bottomrule
   \end{tabular}
 \end{table}
 
+The two transmitter coils were wound on identical spools with the same number of turns and reached almost the same inductance, \SI{43.75}{\milli\henry} and \SI{44.5}{\milli\henry}.
+Their resistances, however, differ by a factor of 2.5: \SI{223}{\ohm} for the coil on train~B and \SI{563.4}{\ohm} for the coil on train~A.
+
 The two receiver coils reached almost the same inductance.
 The \SI{90}{\milli\meter} coil has fewer turns but encloses more than three times the area of the \SI{50}{\milli\meter} coil.
-Both could be tuned to resonate near \SI{20}{\kilo\hertz} (Section~\ref{sec:receiver}).
+Both could be tuned to resonate near \SI{20}{\kilo\hertz} (Section~\ref{section:receiver}).
 The winding machine gave even windings, and all receivers were wound with the same number of turns.
 This gave the four detector tiles the same coil.
 
-The transmitter mounts held the PCB and the coil in place while the trains drove around the track during the positioning tests (Section~\ref{sec:positioning}).
+The transmitter mounts held the PCB and the coil in place while the trains drove around the track during the positioning tests (Section~\ref{section:positioning}).
 The base plate on train B fitted in place of the original circuit boards without changes to the locomotive.
 
 The stands placed the receiver coils at the same height as the transmitter coils.
-Height differences were therefore not a significant source of error compared with the problems found with the sound cards and cabling (Section~\ref{sec:positioning}).
+Height differences were therefore not found to be a significant source of error compared with the problems found with the sound cards and cabling (Section~\ref{section:positioning}).
 
-The main drawback found was the high resistance of the \SI{0.1}{\milli\meter} windings, which limits the transmitter current and the quality factor of the receivers.
-A future version could use a slightly thicker wire, a deeper winding channel, or both, to lower the resistance while keeping the number of turns.
+The main drawback was the large difference in resistance between the two transmitter coils.
+About \SI{108}{\meter} of wire is needed for 1700 turns with a mean diameter of about \SI{20}{\milli\meter}, which with \SI{2.2}{\ohm\per\meter} gives about \SI{240}{\ohm}.
+The coil on train~B agrees with this, while the coil on train~A has more than twice the expected resistance.
+The windings themselves are therefore probably not the cause; a poor solder joint at the thin wire or damage to the wire during winding are possible explanations, but the cause was not determined (Section~\ref{section:transmitter}).
+At resonance the coil current is limited by the resistance, so the coil on train~A gets about 2.5 times less current and gives a weaker field than the coil on train~B for the same drive voltage.
+The two trains therefore need separate calibration in the positioning algorithm, unless the coil on train~A is rewound.
+In a future version, the resistance of each coil should be measured directly after winding, so that a faulty coil is found before it is mounted.
+
+The high resistance of the \SI{0.1}{\milli\meter} wire also limits the current of a correctly wound transmitter coil and the quality factor of the receivers.
+A slightly thicker wire, a deeper winding channel, or both, would lower the resistance while keeping the number of turns.
