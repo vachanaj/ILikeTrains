@@ -2,15 +2,78 @@
 \begin{section}{Overall discussion}
     \subsection{Overall system performance}
     
+    The goal of the project was to implement a system that finds a train on the track to within 5~cm.
+    This goal was not reached.
+    In the tests of the complete system the estimated positions were mostly too inaccurate to be useful (Section~\ref{section:positioning}).
+    Along some parts of the track the error was within a few centimetres, which shows that the principle works where the signals are good.
+    The error was not quantified in centimetres over the whole track, so the result cannot be compared numerically with the goal.
+
+    The three subsystems worked well on their own.
+    Both transmitters ran at their resonance frequencies of 20.1 and 21~kHz, and the signal looked the same whether the transmitter was supplied from the tracks or from a laboratory power supply (Section~\ref{section:transmitter}).
+    The receiver detected the transmitted signal between 20 and 80~cm when it was tested alone with a signal generator (Section~\ref{section:receiver}).
+    The fitted voltage-to-distance curves followed the expected inverse cubic trend, with a root-mean-square residual of 0.045 to 0.068 normalised amplitude units.
+    The scatter around the fit was largest at short distances, where the curve is steepest.
+
+    The performance of the complete system was therefore limited mainly by the measurement chain between the receiver coils and the computer, or the principle of the positioning algorithm.
+    The estimated positions deviated in the same way every time the train drove along the same path.
+    This points to a systematic cause in the setup, and not to random noise.
 
     \subsection{Limitations and sources of error}
-    One of the largest limitations of the system is its reliance on accurate sensor data. Any noise or inaccuracies in the sensor readings can significantly affect the overall performance and reliability of the positioning algorithm. 
+    One of the largest limitations of the system is its reliance on accurate sensor data.
+    Any noise or inaccuracies in the sensor readings can significantly affect the overall performance and reliability of the positioning algorithm.
     Additionally, environmental factors such as interference can introduce errors that are difficult to mitigate.
-    The tools which we were equipped with had their flaws and inaccuracies, and due to their limitations and the time constraint, we were unable to order better alternatives or tune the existing tools to achieve optimal performance. 
-    This goes especially for the soundcards which were used for audio input and output, as their quality and performance directly impact the accuracy of the sensor data and, consequently, was a significant bottleneck to the overall system performance.
-    The cords that connected the sensors to the computer used for data acquisition also introduced further noice in to the system as the train drove under them as a tunnel, affecting them in the process, something we should have looked into earlier.
+    The main sources of error that we found are described below.
+
+    \subsubsection{Sound cards}
+    A large source of error was the sound cards, which brought the signals from the receivers to the computer.
+    Their quality and performance directly affect the accuracy of the sensor data, and they were a bottleneck for the performance of the whole system.
+    Two of the sound cards supported a sampling rate of up to 96~kHz and the other two only up to 48~kHz, so all four were run at 48~kHz.
+    The cards were not identical, and the differences between them made the signal inconsistent between the receivers (Figure~\ref{fig:signal_strength}).
+    At 48~kHz the Nyquist limit is 24~kHz, so the signals at 20.1 and 21~kHz lie close to it.
+    
+    \subsubsection{Cables}
+    The cables that connected the receivers to the computer used for data acquisition also introduced further noise into the system.
+    The train drove under them as through a tunnel, and its magnetic field affected them in the process.
+    This can be seen as unusual curves in the signal strength when the train is near the cables (Figure~\ref{fig:signal_strength}).
+    This is something we should have looked into earlier.
+
+    \subsubsection{Dynamic range and range of the receivers}
+    The field of a coil decreases with the cube of the distance, so the signal between 20 and 80~cm decreases by a factor of $(80/20)^3 = 64$, which is about 36~dB.
+    A fixed amplifier gain cannot handle this range well.
+    Receiver~3 saturated when the train was close, while the signal at larger distances was weak and less reliable.
+    In the separate test the receiver gave a usable signal up to about 80~cm (Section~\ref{section:receiver}).
+    This is short compared with the size of the track, so a receiver on the far side can be expected to give a weak signal.
+    Since at least three receivers are needed for trilateration, this limits the accuracy.
+
+
+    \subsubsection{Differences between the transmitters}
+    The two transmitters do not give the same signal.
+    The coil used on train~A has a resistance 2.5 times higher than the coil on train~B, which gives a lower current and a weaker field (Section~\ref{section:transmitter}).
+    The receiver coil resonates just below 20~kHz, so the receivers can also be expected to respond differently to the two frequencies.
+    A calibration curve is therefore valid only for the train that was used to record it.
+
+    The reason for the higher resistance is not known.
+    It could be due to differences in the winding, even though both coils have the same number of turns and the same wire, or to the soldering of the connections.
+    We did not have time to investigate this or to wind a new coil, so it should be examined in future work.
+
+    \subsubsection{Calibration}
+    The calibration used 96 measurements, repeated 3 to 5 times each, which corresponds to roughly 20 to 30 different positions on the track.
+    This is a small number of points for a track of $184 \times 84$~cm.
+    The positions were hard to measure accurately, since they were measured with a folding ruler and there was other electronics in the way, apart from the receivers.
+    A grid drawn on the table under the track would have given more accurate positions.
+    The measurements were also time consuming, since the train was lifted and put back on the track between measurements to get stable readings.
+    The noise floor was determined with no train on the track, so the disturbance from the track could not be separated from the other noise.
 
     \subsection{Future improvements}
-    Future improvements include getting better and more accurate soundcards and ether shielding for the cords connecting the computer and the sensors or look for a cordless alternative.
-
+    The largest improvement would come from removing the weaknesses of the measurement chain:
+    \begin{itemize}
+        \item Use identical sound cards that support a higher sampling rate, such as 96~kHz.
+        \item Shield the cables between the receivers and the computer, or replace them with a wireless connection.
+        \item Adjust the gain of each receiver, so that the nearest receiver does not saturate and the far ones stay above the noise.
+        \item Find the cause of the high resistance of the coil on train~A, or wind a new coil, so that the two trains give similar signals.
+        \item Spend more time on the calibration, with more positions, accurately marked on the table, and with one calibration curve for each train.
+    \end{itemize}
+    The calibration was less thorough than intended.
+    A large part of the project time went into planning the system and designing the transmitter and the coil.
+    Those parts worked as expected, but they left less time for the calibration and for testing the complete system, which in hindsight should have been planned better.
 \end{section}
