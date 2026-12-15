@@ -125,11 +125,9 @@
 \section{3D printing and coil creation}
 \label{sec:printing}
 
-All mechanical parts of the system were designed for this project and
-3D-printed. They include the coil spools, the mounts that hold the transmitter
-on the two locomotives and the stands that hold the receiver coils. This
-section describes how the parts were designed, how they and the coils
-were made and how well they worked.
+All mechanical parts of the system were designed for this project and 3D-printed.
+They include the coil spools, the mounts that hold the transmitter on the two locomotives and the stands that hold the receiver coils.
+This section describes how the parts were designed, how they and the coils were made and how well they worked.
 
 % ---------------------------------------------------------------------
 \subsection{Method}
@@ -138,47 +136,44 @@ were made and how well they worked.
 The printed parts were designed to meet three needs.
 
 \paragraph{Give the coils their dimensions.}
-The spools fix the coils' inner diameter and keep the winding circular. 
+The spools fix the coils' inner diameter and keep the winding circular.
 The flanges fix the winding height according to our calculations.
 Identical spools give identical receivers, which is the basis for the identical detector tiles of the modular concept(Section~\ref{sec:system:modular}).
 
-The transmitter spool had to be small enough to fit at the end of a locomotive while the receiver spools have no such limit. 
-A larger receiver core encloses more flux and gives a larger induced voltage, so two receiver sizes were made and compared (Section~\ref{sec:receiver}). 
-Since the coils had to be connected to the transmitter and receiver chips, a hole was included in the flanges for the wire to exit and be held in place. 
+The transmitter spool had to be small enough to fit at the end of a locomotive while the receiver spools have no such limit.
+A larger receiver core encloses more flux and gives a larger induced voltage, so two receiver sizes were made and compared (Section~\ref{sec:receiver}).
+Since the coils had to be connected to the transmitter and receiver chips, a hole was included in the flanges for the wire to exit and be held in place.
 
 \paragraph{Wire choice.}
-The coils were wound with \SI{0.1}{\milli\meter} enamelled copper wire. 
-A thin wire fits many turns into the small winding channel of a spool. 
-For a receiver coil the induced voltage is proportional to the number of turns, $V \propto N A\,\mathrm{d}B/\mathrm{d}t$, and many turns also give the high inductance needed for resonance near \SI{20}{\kilo\hertz} with small capacitors. 
-The cost is resistance. 
-A \SI{0.1}{\milli\meter} copper wire has a resistance of about \SI{2.2}{\ohm\per\meter}, so a long winding has a high series resistance. 
-In the transmitter this limits the coil current, and therefore the magnetic moment, for a given supply voltage. 
+The coils were wound with \SI{0.1}{\milli\meter} enamelled copper wire.
+A thin wire fits many turns into the small winding channel of a spool.
+For a receiver coil the induced voltage is proportional to the number of turns, $V \propto N A\,\mathrm{d}B/\mathrm{d}t$, and many turns also give the high inductance needed for resonance near \SI{20}{\kilo\hertz} with small capacitors.
+The cost is resistance.
+A \SI{0.1}{\milli\meter} copper wire has a resistance of about \SI{2.2}{\ohm\per\meter}, so a long winding has a high series resistance.
+In the transmitter this limits the coil current, and therefore the magnetic moment, for a given supply voltage.
 In the receiver it adds thermal noise and lowers the quality factor of the LC circuit.
 A thicker wire would lower the resistance, but fewer turns would fit on the same spool.
 
 \paragraph{Mounting on the trains.}
 The transmitter PCB and coil had to be fixed firmly to the locomotives without permanent changes to the models.
-They also had to be kept clear of the motor and the moving parts. 
-The coil had to sit at a fixed position on the train, so that its position relative to the receivers is the same every time the train passes. 
+They also had to be kept clear of the motor and the moving parts.
+The coil had to sit at a fixed position on the train, so that its position relative to the receivers is the same every time the train passes.
 The two locomotives have different bodies, so a separate mount was designed for each in line with their respective bodies.
 
 \paragraph{Equal coil heights.}
-The positioning algorithm works in 2D and converts amplitude to horizontal
-distance. If the receiver coils lay on the baseboard, they would be lower
-than the transmitter coil on the train. The amplitude would then depend
-on the height difference as well, which the 2D model does not account for.
-Stands were therefore designed to raise each receiver coil to the same
-centre height as the transmitter coil.
+The positioning algorithm works in 2D and converts amplitude to horizontal distance.
+If the receiver coils lay on the baseboard, they would be lower than the transmitter coil on the train.
+The amplitude would then depend on the height difference as well, which the 2D model does not account for.
+Stands were therefore designed to raise each receiver coil to the same centre height as the transmitter coil.
 
 % ---------------------------------------------------------------------
 \subsection{Implementation}
 \label{sec:printing:implementation}
 
 \paragraph{Transmitter spool.}
-The transmitter spool is shown in Figure~\ref{fig:printing:txspool}. It
-has an outer (flange) diameter of \SI{30}{\milli\meter}, a core diameter
-of \SI{17.5}{\milli\meter} and a height of \SI{12}{\milli\meter}, which
-leaves a \SI{2.5}{\milli\meter} deep channel for the winding. Additionally it has a hole in the middle of \SI{8}{\milli\meter} for fastening the spool onto a winding machine. 
+The transmitter spool is shown in Figure~\ref{fig:printing:txspool}.
+It has an outer (flange) diameter of \SI{30}{\milli\meter}, a core diameter of \SI{17.5}{\milli\meter} and a height of \SI{12}{\milli\meter}, which leaves a \SI{2.5}{\milli\meter} deep channel for the winding.
+Additionally it has a hole in the middle of \SI{8}{\milli\meter} for fastening the spool onto a winding machine.
 
 \begin{figure}[htbp]
   \centering
@@ -190,9 +185,7 @@ leaves a \SI{2.5}{\milli\meter} deep channel for the winding. Additionally it ha
 \end{figure}
 
 \paragraph{Receiver spools.}
-The receiver spools use the same design but with a height of
-\SI{5}{\milli\meter} and core diameters of \SI{50}{\milli\meter}
-and \SI{90}{\milli\meter} (Figure~\ref{fig:printing:rxspools}).
+The receiver spools use the same design but with a height of \SI{5}{\milli\meter} and core diameters of \SI{50}{\milli\meter} and \SI{90}{\milli\meter} (Figure~\ref{fig:printing:rxspools}).
 
 \begin{figure}[htbp]
   \centering
@@ -215,29 +208,22 @@ and \SI{90}{\milli\meter} (Figure~\ref{fig:printing:rxspools}).
 \end{figure}
 
 \paragraph{Coil winding.}
-All coils were wound on the printed spools with a coil-winding machine. The
-machine rotates the spool at a controlled speed and counts the turns. This
-gives an even winding and a known number of turns, which hand winding
-could not achieve for the thousands of turns on the receiver coils. The
-\SI{50}{\milli\meter} receiver coil was wound with 2650 turns, the
-\SI{90}{\milli\meter} receiver coil with 1830 turns and the transmitter
-coils with \txturns{} turns.
+All coils were wound on the printed spools with a coil-winding machine.
+The machine rotates the spool at a controlled speed and counts the turns.
+This gives an even winding and a known number of turns, which hand winding could not achieve for the thousands of turns on the receiver coils.
+The \SI{50}{\milli\meter} receiver coil was wound with 2650 turns, the \SI{90}{\milli\meter} receiver coil with 1830 turns and the transmitter coils with \txturns{} turns.
 
 \paragraph{Train A.}
-On the first locomotive, printed supports hold the transmitter PCB above
-the locomotive's own electronics (Figure~\ref{fig:printing:photos:a}). The
-supports raise the board high enough to clear the motor and the existing
-circuit boards. They have holes through which the transmitter PCB can be fastened to the electronics on the locomotive with screws.
+On the first locomotive, printed supports hold the transmitter PCB above the locomotive's own electronics (Figure~\ref{fig:printing:photos:a}).
+The supports raise the board high enough to clear the motor and the existing circuit boards.
+They have holes through which the transmitter PCB can be fastened to the electronics on the locomotive with screws.
 
 \paragraph{Train B.}
-The second locomotive was missing a circuit board in the same orientation as the transmitter. For this reason, a base plate was fitted in place of the original
-circuit boards and has the same footprint,
-\SI{10}{\milli\meter}~$\times$~\SI{24}{\milli\meter}. Printed supports on
-the base plate carry a printed deck that the transmitter PCB is mounted on
-(Figure~\ref{fig:printing:photos:b}). As there was no space for mounting
-the coil on the locomotive at the same end as the first locomotive, a holder was printed to fit at the end of the
-locomotive. The layout is shown schematically in
-Figure~\ref{fig:printing:trainmount}.
+The second locomotive was missing a circuit board in the same orientation as the transmitter.
+For this reason, a base plate was fitted in place of the original circuit boards and has the same footprint, \SI{10}{\milli\meter}~$\times$~\SI{24}{\milli\meter}.
+Printed supports on the base plate carry a printed deck that the transmitter PCB is mounted on (Figure~\ref{fig:printing:photos:b}).
+As there was no space for mounting the coil on the locomotive at the same end as the first locomotive, a holder was printed to fit at the end of the locomotive.
+The layout is shown schematically in Figure~\ref{fig:printing:trainmount}.
 
 \begin{figure}[htbp]
   \centering
@@ -277,10 +263,8 @@ Figure~\ref{fig:printing:trainmount}.
 \end{figure}
 
 \paragraph{Receiver stands.}
-Each receiver coil sits on a printed cylindrical stand of height
-\standheight{}. The height was chosen so that the centre of the receiver
-coil is level with the centre of the transmitter coil on the train
-(Figure~\ref{fig:printing:stand}).
+Each receiver coil sits on a printed cylindrical stand of height \standheight{}.
+The height was chosen so that the centre of the receiver coil is level with the centre of the transmitter coil on the train (Figure~\ref{fig:printing:stand}).
 
 \begin{figure}[htbp]
   \centering
@@ -340,25 +324,17 @@ Table~\ref{tab:printing:coils} summarises the finished coils.
   \end{tabular}
 \end{table}
 
-The two receiver coils reached almost the same inductance. The
-\SI{90}{\milli\meter} coil has fewer turns but encloses more than three
-times the area of the \SI{50}{\milli\meter} coil. Both could be tuned to
-resonate near \SI{20}{\kilo\hertz} (Section~\ref{sec:receiver}). The
-winding machine gave even windings, and all receivers were wound with the
-same number of turns. This gave the four detector tiles the same coil.
+The two receiver coils reached almost the same inductance.
+The \SI{90}{\milli\meter} coil has fewer turns but encloses more than three times the area of the \SI{50}{\milli\meter} coil.
+Both could be tuned to resonate near \SI{20}{\kilo\hertz} (Section~\ref{sec:receiver}).
+The winding machine gave even windings, and all receivers were wound with the same number of turns.
+This gave the four detector tiles the same coil.
 
-The transmitter mounts held the PCB and the coil in place while the trains
-drove around the track during the positioning tests
-(Section~\ref{sec:positioning}). The base plate on train B fitted in
-place of the original circuit boards without changes to the locomotive.
+The transmitter mounts held the PCB and the coil in place while the trains drove around the track during the positioning tests (Section~\ref{sec:positioning}).
+The base plate on train B fitted in place of the original circuit boards without changes to the locomotive.
 
-The stands placed the receiver coils at the same height as the transmitter
-coils. Height differences were therefore not a significant source of error
-compared with the problems found with the sound cards and cabling
-(Section~\ref{sec:positioning}).
+The stands placed the receiver coils at the same height as the transmitter coils.
+Height differences were therefore not a significant source of error compared with the problems found with the sound cards and cabling (Section~\ref{sec:positioning}).
 
-The main drawback found was the high resistance of the
-\SI{0.1}{\milli\meter} windings, which limits the transmitter current and
-the quality factor of the receivers. A future version could use a slightly
-thicker wire, a deeper winding channel, or both, to lower the resistance
-while keeping the number of turns.
+The main drawback found was the high resistance of the \SI{0.1}{\milli\meter} windings, which limits the transmitter current and the quality factor of the receivers.
+A future version could use a slightly thicker wire, a deeper winding channel, or both, to lower the resistance while keeping the number of turns.
