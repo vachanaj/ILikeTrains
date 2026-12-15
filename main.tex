@@ -4,7 +4,34 @@
 \input{metadata}
 
 \begin{document}
-\maketitle
+
+\begin{titlepage}
+  \makeatletter
+  \centering
+  \vspace*{1.5cm}
+  {\LARGE\bfseries \@title\par}
+  \vspace{0.8cm}
+  {\large \@author\par}
+  \vspace{0.5cm}
+  {\normalsize \@date\par}
+
+  \vfill
+
+  \vspace{1.2cm}
+
+  {
+    Lule\aa{} University of Technology\\
+    Department of Computer Science, Electrical and Space Engineering
+  \par}
+
+  \vspace{1.2cm}
+
+  \includegraphics[width=0.22\textwidth]{figures/ltu_logo.png}
+
+  \vspace{0.5cm}
+\end{titlepage}
+\makeatother
+
 \tableofcontents
 
 \input{sections/01-abstract}
