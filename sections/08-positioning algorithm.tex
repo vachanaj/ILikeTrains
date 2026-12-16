@@ -1,30 +1,52 @@
 \newpage
 \begin{section}{Positioning algorithm}
-    The positioning system is built up using transmitters and recivers of electromagnetic frequencies. 
-    The transmitters sit on the trains and emit a frequency; in our case around 20k Hz.
-    The receivers are placed on the inside of the track shown in figure \ref{fig:recivers_nr}.
+    The positioning system estimates the train's two-dimensional position from the signal strength measured by four receivers placed around the track. 
+    The transmitter is mounted on the train and emits a tone at around 20 kHz, with a 21 kHz tone for the calibration data described below. 
+    The receiver arrangement is shown in Figure \ref{fig:recivers_nr}; the drawing is a schematic and is not to scale.
     
     \begin{figure}[h]
         \centering
         \includegraphics[width=0.8\textwidth]{figures/track/receiver_numbers.png}
-        \caption{Placement of receivers along the track}
+        \caption{Schematic placement of the four receivers. The drawing is not to scale and includes the branch track.}
         \label{fig:recivers_nr}
     \end{figure}
 
-    All the receivers pick up the signals and the system calculates the position of the transmitter (the train) with the help of the signal strength of the received signal from each receiver.
-    The accuracy of the positioning system depends on the number of receivers, their placement along the track, and the quality/noise of the received signals.
+    The coordinate origin is at the centre of the track, with the $x$ axis pointing right and the $y$ axis pointing up (in Figure \ref{fig:recivers_nr}). 
+    Receiver coordinates in the positioning configuration are given in Table \ref{tab:receiver_positions}. 
+    The idealized stadium loop used by the software's demonstration path has straight sections 109.5 cm long and semicircle radii of 36.5 cm, corresponding to an overall envelope of 182.5 cm by 73 cm. 
+    This idealized loop does not include the two branch sections shown in the track schematic.
+    The gain on the receivers is configured individually for each receiver, as shown in Table \ref{tab:receiver_positions}, and depend on the resistors over the op-amp in the receiver circuitry.
+
+    \begin{table}[H]
+        \centering
+        \begin{tabularx}{\textwidth}{c r r X r}
+            \hline
+        Receiver & $x$ (cm) & $y$ (cm) & Gain setting & \shortstack{Noise floor\\(normalized peak)} \\
+            \hline
+            1 & $-57.5$ & $0$ & 2 & 0.0030 \\
+            2 & $0$ & $-11.0$ & 2 & 0.00045 \\
+            3 & $0$ & $12.3$ & 11 & 0.0019 \\
+            4 & $57.5$ & $0$ & 11 & 0.00048 \\
+            \hline
+        \end{tabularx}
+        \caption{Receiver coordinates and configured noise floors. Coordinates are converted from the millimetre values in the positioning configuration.}
+        \label{tab:receiver_positions}
+    \end{table}
 
     \begin{subsection}{Theory}
-        \subsubsection{Signal Strength to Distance}
+        \subsubsection{Signal strength to distance}
+        For each receiver, the measured signal amplitude is converted into an estimated distance using an empirically fitted inverse-cube model,
+        \[
+            A(d) = b + g\left(\frac{r_0}{\sqrt{d^2+h^2}}\right)^3,
+        \]
+        where $A$ is the measured amplitude, $d$ is horizontal distance, $h$ is the configured transmitter-to-receiver height, and $b$, $g$, and $r_0$ are fit parameters. 
+        The fit constrains the gain and background terms to be non-negative. 
+        The current configuration sets $h$ to zero for all four receivers; this simplifies the distance model to purely horizontal distances.
 
-        The distance between each transmitter and receiver is estimated empirically assuming the theoretical electromagnetic model, an inverse cubic relationship between signal strength and distance.
-        This relationship will be used to convert the received signal strength into an estimated distance between the transmitter and each receiver.
-
-        \subsubsection{Trilateration and Least Squares}
-        Once the distances between the train and the receivers have been estimated, the train's two-dimensional position can be calculated using trilateration.
-        This process called trilateration is used to find the position of an object (the train) based on the distance from that object to multiple known points (the receivers).
-        At least 3 receivers are necessary to uniquely determine the position of the train in two dimensions. 
-        One can imagine circles extending from these points and without noise, the object would have the position at which all the circles intersect, see Figure \ref{fig:trilateration}.
+        \subsubsection{Trilateration and robust least squares}
+        The estimated distances to the receivers are used to find the train's two-dimensional position. 
+        At least three non-collinear receivers are needed to determine a position in two dimensions. 
+        In the ideal noise-free case, circles centred on the receivers with radii equal to the estimated distances intersect at the train position, as illustrated in Figure \ref{fig:trilateration}.
 
         \begin{figure}[h]
             \centering
@@ -33,65 +55,80 @@
             \label{fig:trilateration}
         \end{figure}
 
-        The position is estimated by minimising the difference between the measured distances and the distances calculated from the estimated position. Since measurements from at least three receivers are available, the least-squares method is used to find the position that best fits all measurements.
-        The least squares method minimizes the sum of the squared differences between the measured distances and the distances calculated from the estimated position.
-        See section \ref{sec:bg-1-5-1-2} for a detailed explanation of the least squares method.
-        A noise floor was also set to prevent the algorithm from considering extremely low signal strengths as valid measurements, which could otherwise lead to large errors in the estimated position.
+        The implementation minimizes the range residuals with a soft-$L_1$ robust least-squares loss. 
+        Measurements below the receiver-specific noise floors in Table \ref{tab:receiver_positions} are discarded. 
+        A candidate is only accepted when at least three non-collinear receiver measurements remain and the root-mean-square range residual is at most our limit in mm, this distance varied depending on the recording conditions from 50 to 100 mm. 
+        This is an internal consistency threshold, not a measured train-position error and not evidence that the 5 cm accuracy goal is met. Accepted positions are smoothed over time.
 
     \end{subsection}
     \begin{subsection}{Method}
 
-        \subsubsection{Obtaining the Voltage-Distance curve}
+        \subsubsection{Hardware and signal acquisition}
+        The calibration recordings used the transmitter identified in software as \texttt{train\_2}, configured for 21 kHz. The physical model of the train and the models of the coils, amplifiers, and sound cards were not recorded. The reported gain setting was 2 for receivers 1 and 2; receivers 3 and 4 needed higher gain, but their exact settings were not recorded. Consequently, these settings cannot be interpreted as calibrated gain values in physical units.
 
-        The voltage to distance curve is obtained from empirical testing where the train is placed at a known position and each receiver's voltage is measured over ten seconds and averaged to get a stable reading. 
-        This process is repeated for as many positions around the track as possible to get a good fit regardless of environmental inconsistencies. 
-        96 data points were recorded where the same position was repeated from 3 to 5 times to eliminate as much noise as possible and improve the reliability of the voltage to distance relationship.
+        Signals were sampled at 48 kHz. The acquisition code applies a 50 ms Hann window and estimates the amplitude of the configured tone by complex demodulation, taking the magnitude and normalizing it by the window sum. 
+        Consecutive windows overlap by 50 percent. 
+        The resulting amplitudes are normalized peak values, not measurements in volts. 
+        During calibration, the amplitude from each receiver was averaged over a 10 s recording (typically about 399--400 windows per receiver, depending on the usable windows). The four receivers were recorded together for each calibration recording. 
+        Sound-card models and their detailed analog signal chains were not documented.
+
+        \subsubsection{Calibration locations and measurements}
+        Calibration locations were measured with a ruler and entered in millimetres relative to the track-centre origin. 
+        The distance from each location to each receiver was calculated from these coordinates. 
+        The calibration dataset contains 96 ten-second recordings at 27 distinct train positions. Each recording contains readings from all four receivers; this is 96 recordings, not 96 receiver readings or 96 unique positions. 
+        Locations were recorded 2 to5 times each.
         
         \begin{figure}[h]
             \centering
             \includegraphics[width=1\textwidth]{figures/measurements/96_measurements_plot.png}
-            \caption{Voltage to distance curve obtained from 96 data points of empirical testing}
+            \caption{Calibration amplitudes versus distance. Each of the 96 recordings contains a measurement from all four receivers.}
+            \label{fig:calibration_measurements}
         \end{figure}
 
-        Once the voltage to distance relationship is established, the system can convert the received signal strength into an estimated distance from each receiver to the train, which is then used in the trilateration process.
-        The noise floor was determined from the noise from the track itself as the average signal strength measured when no train was present on the track.
-        This noise floor is then used to filter out any measurements below this threshold, ensuring that only valid signal strengths are considered in the positioning algorithm.
+        A separate inverse-cube curve is fit for each receiver using the calibration amplitudes and distances. 
+        The configured noise floors were measured with no train present and are applied per receiver to exclude weak readings from positioning.
 
     \end{subsection}
     \begin{subsection}{Results}
 
         \subsubsection{Test setup}
-        The positioning algorithm was tested by placing and driving the train around the track while trying to estimate its position and comparing it to the actual position of the train by looking at its location on the track.
-        Placing the train on locations used as configuration points and on points not recorded allowed for evaluating both the accuracy and generalization of the algorithm.
+        The train was placed at calibration locations and driven around the track while the estimated position was observed. 
+        Moving-train estimates were compared with the train's apparent location by eye. 
+        No reference coordinates were recorded for each timestamp.
         
         \subsubsection{Positioning performance}
-        The estimated positions were mostly very inaccurate compared to the real position of the train to a degree of unusability.
-        Though along some parts of the track it was possible to get a fairly good position with errors within a few centimeters.
-        When the signal strength is plotted over time for when the train moves around the track (Figure \ref{fig:signal_strength}) it becomes evident that there are fluctuations and inconsistencies in the received signal, which contribute to the inaccuracies in the estimated positions.
+        The position estimates were often substantially displaced from the train, although visually they appeared to be within a few centimetres in some parts of the track. 
+        Signal-strength fluctuations during motion are shown in Figure \ref{fig:signal_strength} and are consistent with the observed instability.
         \begin{figure}[h]
             \centering
             \includegraphics[width=1\textwidth]{figures/measurements/Sig_strength_over_time.png}
             \caption{Signal strength over time for each receiver}
             \label{fig:signal_strength}
         \end{figure}
+
+        A position RMS in centimetres cannot be calculated from the available moving-train results: they contain no independent ground-truth coordinates to compare with the estimates. The 96 calibration recordings were used to fit the distance curves and are not an independent positioning test set. Therefore, the current evidence does not establish whether the system meets the target of less than 5 cm. For a future validation set, the two-dimensional position RMSE should be calculated as
+        \[
+            \mathrm{RMSE}_{2D} =
+            \sqrt{\frac{1}{N}\sum_{i=1}^{N}
+            \left[(\hat{x}_i-x_i)^2+(\hat{y}_i-y_i)^2\right]},
+        \]
+        where $(x_i,y_i)$ are independently measured reference positions and $(\hat{x}_i,\hat{y}_i)$ are the corresponding estimates.
         
         \subsubsection{Calibration performance}
-        The fitted curves followed the predicted general trend, although the measurements showed some scattering around the fits. 
-        The in-sample RMS voltage residuals ranged from 0.0454 to 0.0680 normalized amplitude units, and the deviation is worse at the most sensitive part of the curve, the beginning of it. These residuals describe the fit to the calibration measurements and do not necessarily directly indicate distance or position accuracy. 
-        The calibration's performance at unmeasured locations was assessed separately during the positioning tests.
+        The fitted curves followed the inverse-cube trend but showed scatter. In-sample RMS amplitude residuals were 0.0564, 0.0454, 0.0613, and 0.0680 normalized peak units for receivers 1--4, respectively. These are fit residuals, not position errors in centimetres. The in-sample values do not establish accuracy at unseen locations.
 
 
     \end{subsection}
     \begin{subsection}{Discussion}
-        The estimated positions showed a consistent deviation that repeated when the train drove along the same path.
-        This points the fault away from noise of the system and to a larger setup or system configuration issue that affects the accuracy of the positioning algorithm.
-        From what was observed, and with the help of a plot Figure \ref{fig:signal_strength}, with the signal strength over time for each receiver, it became evident that the differences in the soundcards used were causing the signal to be degraded, faulty and inconsistent, leading to inaccuracies in the estimated positions.
+        The position estimates showed a repeatable deviation along the same path, suggesting that systematic setup or calibration effects contribute much more than the mere addition of random noise. 
+        Different receiver gains and sound-card responses are plausible sources of channel-to-channel inconsistency. Interference in the receiver cables and saturation of receiver 3 were also suspected from the observed signal traces, but were not independently measured.
 
-        From the figure and by comparing its unusual curves to where the train was located at the time, it can also be deduced that the magnetic field of the train was interfering with the signal reception cables and causing further inaccuracies in the estimated positions.
-        As well as the saturation of receiver number 3, which further contributed to the inaccuracies in the estimated positions.
-        These observations indicate that both hardware inconsistencies and environmental factors play a significant role in the performance of the positioning algorithm.
-        Without the soundcard inconsistencies and environmental interferences, the measured signal showed great potential in stability and range.
-        Future improvements could involve better shielding of the signal reception cables or a wireless alternative, further calibration of the soundcards and/or more reliable soundcards.
+        Future work should first obtain higher quality soundcards, and check each channel for clipping. The receiver coils and cables should be wireless, repositioned or shielded to reduce possible coupling from the train's magnetic field. 
+        The 48 kHz sample rate is sufficient to sample a 21 kHz tone, but the tone is close to the 24 kHz Nyquist frequency; a controlled comparison at a higher supported rate, such as 96 kHz, could test whether additional frequency margin improves amplitude stability. 
+        Any higher-rate test should use matched, time-synchronized acquisition hardware and otherwise keep the processing settings fixed.
+
+        Finally, future positioning tests should use independently measured train coordinates at known time intervals, including both calibration locations and held-out locations around the loop and branches. 
+        The results should report the number of reference positions, two-dimensional RMSE, median and 95th-percentile error, and the fraction of estimates below the 5 cm target.
 
     \end{subsection}
 
