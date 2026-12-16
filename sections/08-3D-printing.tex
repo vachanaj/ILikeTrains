@@ -140,7 +140,7 @@ Identical spools give identical receivers, which is the basis for the identical 
 
 The transmitter spool had to be small enough to fit at the end of a locomotive while the receiver spools have no such limit.
 A larger receiver core encloses more flux and gives a larger induced voltage, so two receiver sizes were made and compared (Section~\ref{section:receiver}).
-Since the coils had to be connected to the transmitter and receiver chips, a hole was included in the flanges for the wire to exit and be held in place.
+Since the coils had to be connected to the transmitter and receiver circuits, a hole was included in the flanges for the wire to exit and be held in place.
 
 \paragraph{Wire choice.}
 The coils were wound with \SI{0.1}{\milli\meter} enamelled copper wire.
@@ -170,8 +170,8 @@ Stands were therefore designed to raise each receiver coil to the same centre he
 
 \paragraph{Transmitter spool.}
 The transmitter spool is shown in Figure~\ref{fig:printing:txspool}.
-It has an outer (flange) diameter of \SI{30}{\milli\meter}, a core diameter of \SI{17.5}{\milli\meter} and a height of \SI{12}{\milli\meter}, which leaves a \SI{2.5}{\milli\meter} deep channel for the winding.
-Additionally it has a hole in the middle of \SI{8}{\milli\meter} for fastening the spool onto a winding machine.
+It has a core diameter of \SI{17.5}{\milli\meter}, a flange diameter of \SI{30}{\milli\meter} and a winding height of \SI{12}{\milli\meter}, and the winding fills it to a diameter of about \SI{23}{\milli\meter}.
+Additionally it has a hole of \SI{8}{\milli\meter} in the middle for fastening the spool onto a winding machine.
 
 \begin{figure}[htbp]
   \centering
@@ -196,7 +196,7 @@ The receiver spools use the same design but with a height of \SI{5}{\milli\meter
   \bigskip
   \begin{subfigure}[b]{\linewidth}
     \centering
-    \spoolholder{90}{180}{5}{0.58}{\O\,\SI{180}{\milli\meter}}
+    \spoolholder{90}{110}{5}{0.58}{\O\,\SI{110}{\milli\meter}}
     \caption{\SI{90}{\milli\meter} receiver spool (used).}
   \end{subfigure}
   \caption{Receiver coil spools, drawn to the same scale. The dark dots
@@ -208,7 +208,7 @@ The receiver spools use the same design but with a height of \SI{5}{\milli\meter
 \paragraph{Coil winding.}
 All coils were wound on the printed spools with a coil-winding machine.
 The machine rotates the spool at a controlled speed and counts the turns.
-This gives an even winding and a known number of turns, which hand winding could not achieve for the thousands of turns on the receiver coils.
+This gives an even winding and keeps track of the number of turns, which hand winding could not do for the thousands of turns on the receiver coils.
 The \SI{50}{\milli\meter} receiver coil was wound with 2650 turns, the \SI{90}{\milli\meter} receiver coil with 1830 turns and the transmitter coils with \txturns{} turns.
 
 \paragraph{Train A.}
@@ -271,27 +271,27 @@ The height was chosen so that the centre of the receiver coil is level with the 
     % baseboard and track
     \fill[brown!25] (-10,-4) rectangle (240,0);
     \draw (-10,0) -- (240,0);
-    \fill[gray!70] (-5,0) rectangle (125,2);
+    \fill[gray!70] (-5,0) rectangle (125,23.25);
     \node[below] at (55,-4) {track};
     \node[below] at (190,-4) {baseboard};
     % train B, identical to the mount figure, standing on the track
-    \begin{scope}[yshift=2mm]
+    \begin{scope}[yshift=23.25mm]
       \trainB
     \end{scope}
     % receiver stand + 90 mm coil (coil centre level with the train coil)
-    \filldraw[print] (178,0) rectangle (202,16.75);
-    \filldraw[print] (165,16.75) rectangle (215,18.25);
-    \filldraw[wire] (167,18.25) rectangle (213,24.25);
-    \filldraw[print] (165,24.25) rectangle (215,25.75);
-    \node[align=center] at (190,8) {stand};
+    \filldraw[print] (178,0) rectangle (202,38);
+    \filldraw[print] (165,38) rectangle (215,39.5);
+    \filldraw[wire] (167,39.5) rectangle (213,45.5);
+    \filldraw[print] (165,45.5) rectangle (215,47);
+    \node[align=center] at (190,19) {stand};
     % alignment line through both coil centres
-    \draw[dashed, red!70!black, thick] (100,21.25) -- (222,21.25);
-    \node[below, red!70!black, align=center] at (143.5,20.5) {common coil\\centre height};
+    \draw[dashed, red!70!black, thick] (100,42.5) -- (222,42.5);
+    \node[below, red!70!black, align=center] at (143.5,41.75) {common coil\\centre height};
     % stand height dimension
-    \draw[thin] (202,16.75) -- (225,16.75);
-    \draw[dim] (223,0) -- node[right]{\standheight} (223,16.75);
-    \node[above] at (190,27) {receiver coil};
-    \draw[thin] (115,27.5) -- (115,56) node[above]{transmitter coil};
+    \draw[thin] (202,38) -- (225,38);
+    \draw[dim] (223,0) -- node[right]{\standheight} (223,38);
+    \node[above] at (190,48) {receiver coil};
+    \draw[thin] (115,48.75) -- (115,80) node[above]{transmitter coil};
   \end{tikzpicture}}
   \caption{Receiver stand (not to scale). The stand raises the receiver coil
   so that its centre is level with the transmitter coil on the train.}
@@ -311,6 +311,7 @@ Table~\ref{tab:printing:coils} summarises the finished coils.
   winding.}
   \label{tab:printing:coils}
   \footnotesize
+  \setlength{\tabcolsep}{4pt}
   \begin{tabular}{@{}lccccc@{}}
     \toprule
     Coil & Core diameter & Outer diameter & Turns & Inductance & Resistance \\
@@ -327,6 +328,8 @@ The two transmitter coils were wound on identical spools with the same number of
 Their resistances, however, differ by a factor of 2.5: \SI{223}{\ohm} for the coil on train~B and \SI{563.4}{\ohm} for the coil on train~A.
 
 The two receiver coils reached almost the same inductance.
+The measured resistances of the receiver coils, \SI{15.54}{\kilo\ohm} and \SI{14.15}{\kilo\ohm}, are about ten times higher than the roughly \SI{1}{\kilo\ohm} expected from the wire length (about \SI{470}{\meter} and \SI{550}{\meter} at \SI{2.2}{\ohm\per\meter}).
+The reason was not investigated.
 The \SI{90}{\milli\meter} coil has fewer turns but encloses more than three times the area of the \SI{50}{\milli\meter} coil.
 Both could be tuned to resonate near \SI{20}{\kilo\hertz} (Section~\ref{section:receiver}).
 The winding machine gave even windings, and all receivers were wound with the same number of turns.
@@ -337,6 +340,10 @@ The base plate on train B fitted in place of the original circuit boards without
 
 The stands placed the receiver coils at the same height as the transmitter coils.
 Height differences were therefore not found to be a significant source of error compared with the problems found with the sound cards and cabling (Section~\ref{section:positioning}).
+
+% ---------------------------------------------------------------------
+\subsection{Discussion}
+\label{sec:printing:discussion}
 
 The main drawback was the large difference in resistance between the two transmitter coils.
 About \SI{108}{\meter} of wire is needed for 1700 turns with a mean diameter of about \SI{20}{\milli\meter}, which with \SI{2.2}{\ohm\per\meter} gives about \SI{240}{\ohm}.
