@@ -1,0 +1,357 @@
+\newpage
+% =====================================================================
+%  Section 8 - 3D printing and coil creation
+%
+%  Required in the preamble of main.tex (add any that are missing):
+%    \usepackage{graphicx}
+%    \usepackage{subcaption}
+%    \usepackage{tikz}
+%    \usetikzlibrary{positioning,arrows.meta,patterns,calc}
+%    \usepackage{siunitx}
+%    \usepackage{booktabs}
+%
+%  Photos used (paths relative to main.tex):
+%    figures/3d-print/train_mount_a.png, figures/3d-print/train_mount_b.png
+%
+%  Values used in several places are set by these macros:
+% =====================================================================
+\newcommand{\standheight}{\SI{38}{\milli\meter}}          % height of the receiver stands
+\newcommand{\txturns}{approximately 1700}                 % number of turns on the transmitter coils
+
+% Dimension arrow style used in all drawings
+\tikzset{
+  dim/.style={{Latex[length=1.6mm]}-{Latex[length=1.6mm]}, thin},
+  print/.style={fill=gray!25, draw=black, thin},
+  wire/.style={fill=orange!55!brown!70, draw=black, thin},
+}
+
+\tikzset{
+  spooldim/.style={{Latex[length=1.6mm]}-{Latex[length=1.6mm]}, thin},
+  spoolside/.style={fill=gray!45, draw=black, thin},
+  spooltop/.style={fill=gray!20, draw=black, thin},
+  spoolcore/.style={fill=gray!35, draw=black, thin},
+}
+
+% \trainB: side view of train B with the printed parts, in mm units
+%   (not to scale). Used in both the mount figure and the stand figure so
+%   the two always match. Rail at y = 0; coil centre at (115, 19.25).
+\newcommand{\trainB}{%
+    % rails and locomotive body (not printed)
+    \draw[thick] (-5,0) -- (125,0);
+    \filldraw[fill=gray!60, draw=black] (5,4) rectangle (105,20);
+    \foreach \x in {15,25,85,95} \filldraw[fill=black] (\x,4) circle (3);
+    \node[white] at (55,12) {locomotive chassis};
+    % supports at the corners of the PCB (chassis to PCB)
+    \filldraw[print] (10,20) rectangle (14,38);
+    \filldraw[print] (98,20) rectangle (102,38);
+    % base plate, same size as the PCB, with space above and below
+    \filldraw[print] (10,27) rectangle (102,30);
+    % PCB
+    \filldraw[fill=green!45!black!60, draw=black] (10,38) rectangle (102,41);
+    \filldraw[fill=gray!80] (25,41) rectangle (55,45);
+    \node[font=\scriptsize] at (40,48) {ESP32};
+    % coil holder and coil at the end
+    \filldraw[print] (105,10) rectangle (108,28);
+    \filldraw[print] (105,10) -- (122,10) -- (122,13) -- (108,13) -- cycle;
+    \filldraw[print] (108,13) rectangle (122,14.5);
+    \filldraw[wire] (109,14.5) rectangle (121,24);
+    \filldraw[print] (108,24) rectangle (122,25.5);
+}
+
+% \spoolholder{core dia}{outer dia}{winding height}{scale}{outer-diameter label}
+%   3D view of a printed spool, dimensions in mm. The core is the part the
+%   wire is wound on; the outer diameter is the flange. An 8 mm hole runs
+%   along the axis. Flange thickness is drawn schematically. The outer
+%   diameter is used for the geometry; the last argument is its label.
+\newcommand{\spoolholder}[5]{%
+  \begin{tikzpicture}[x=#4mm, y=#4mm, font=\footnotesize]
+    \pgfmathsetmacro{\Rc}{#1/2}           % core radius
+    \pgfmathsetmacro{\R}{#2/2}            % flange radius
+    \pgfmathsetmacro{\k}{0.32}            % ellipse flattening (view angle)
+    \pgfmathsetmacro{\t}{1.2}             % flange thickness (schematic)
+    \pgfmathsetmacro{\H}{#3+2*\t}         % total height incl. flanges
+    \pgfmathsetmacro{\Ht}{\H-\t}
+    \pgfmathsetmacro{\kR}{\k*\R}
+    \pgfmathsetmacro{\kRc}{\k*\Rc}
+    \pgfmathsetmacro{\ch}{4}             % centre hole radius (8 mm hole)
+    % --- bottom flange --------------------------------------------
+    \filldraw[spoolside] (-\R,0) arc[start angle=180, end angle=360,
+        x radius=\R, y radius=\kR] -- (\R,\t) -- (-\R,\t) -- cycle;
+    \filldraw[spooltop] (0,\t) ellipse[x radius=\R, y radius=\kR];
+    % wire exit hole, bottom flange (on the visible ring, front right)
+    \pgfmathsetmacro{\Rh}{(\R+\Rc)/2}
+    \pgfmathsetmacro{\hr}{min(0.3*(\R-\Rc),1.4/#4)}
+    \fill[black!75] ({\Rh*cos(330)},{\t+\k*\Rh*sin(330)})
+        ellipse[x radius=\hr, y radius=\k*\hr+0.15];
+    % --- core -----------------------------------------------------
+    \filldraw[spoolcore] (-\Rc,\t) arc[start angle=180, end angle=360,
+        x radius=\Rc, y radius=\kRc] -- (\Rc,\Ht) -- (-\Rc,\Ht) -- cycle;
+    % --- top flange -----------------------------------------------
+    \filldraw[spoolside] (-\R,\Ht) arc[start angle=180, end angle=360,
+        x radius=\R, y radius=\kR] -- (\R,\H) -- (-\R,\H) -- cycle;
+    \filldraw[spooltop] (0,\H) ellipse[x radius=\R, y radius=\kR];
+    % centre hole (8 mm)
+    \filldraw[fill=gray!70, draw=black, thin] (0,\H) ellipse[x radius=\ch, y radius=\k*\ch];
+    % wire exit hole, top flange
+    \fill[black!75] ({\Rh*cos(300)},{\H+\k*\Rh*sin(300)})
+        ellipse[x radius=\hr, y radius=\k*\hr+0.15];
+    % --- dimensions -----------------------------------------------
+    % centre hole diameter
+    \pgfmathsetmacro{\yt}{\H+\kR+5/#4}
+    \draw[thin] (-\ch,\H) -- (-\ch,\yt+0.6/#4) (\ch,\H) -- (\ch,\yt+0.6/#4);
+    \draw[spooldim] (-\ch,\yt) -- (\ch,\yt);
+    \node[above] at (0,\yt) {\O\,\SI{8}{\milli\meter} hole};
+    % winding height (between the flanges)
+    \pgfmathsetmacro{\xl}{-\R-0.18*\R-2}
+    \draw[thin] (-\R,\t) -- (\xl-0.6,\t) (-\R,\Ht) -- (\xl-0.6,\Ht);
+    \draw[spooldim] (\xl,\t) -- node[left]{\SI{#3}{\milli\meter}} (\xl,\Ht);
+    % core diameter: hidden core outline (dashed) on the top face, with a
+    % leader to a label outside the spool
+    \draw[densely dashed, thin] (0,\H) ellipse[x radius=\Rc, y radius=\kRc];
+    \pgfmathsetmacro{\px}{\Rc*cos(-35)}
+    \pgfmathsetmacro{\py}{\H+\kRc*sin(-35)}
+    \fill (\px,\py) circle[radius=0.5/#4];
+    \draw[thin] (\px,\py) -- (\R+5/#4,\H+\kR+2/#4) -- (\R+8/#4,\H+\kR+2/#4)
+        node[right, inner sep=1pt]{core \O\,\SI{#1}{\milli\meter}};
+    % outer (flange) diameter
+    \pgfmathsetmacro{\yb}{-\kR-5/#4}
+    \draw[thin] (-\R,0) -- (-\R,\yb-0.6/#4) (\R,0) -- (\R,\yb-0.6/#4);
+    \draw[spooldim] (-\R,\yb) -- node[below]{#5} (\R,\yb);
+  \end{tikzpicture}%
+}
+
+\section{3D printing and coil creation}
+\label{sec:printing}
+
+All mechanical parts of the system were designed for this project and 3D-printed.
+They include the coil spools, the mounts that hold the transmitter on the two locomotives and the stands that hold the receiver coils.
+This section describes how the parts were designed, how they and the coils were made and how well they worked.
+
+% ---------------------------------------------------------------------
+\subsection{Method}
+\label{sec:printing:method}
+
+The printed parts were designed to meet three needs.
+
+\paragraph{Give the coils their dimensions.}
+The spools fix the coils' inner diameter and keep the winding circular.
+The flanges fix the winding height according to our calculations.
+Identical spools give identical receivers, which is the basis for the identical detector tiles of the modular concept (Section~\ref{sec:system:modular}).
+
+The transmitter spool had to be small enough to fit at the end of a locomotive while the receiver spools have no such limit.
+A larger receiver core encloses more flux and gives a larger induced voltage, so two receiver sizes were made and compared (Section~\ref{section:receiver}).
+Since the coils had to be connected to the transmitter and receiver circuits, a hole was included in the flanges for the wire to exit and be held in place.
+
+\paragraph{Wire choice.}
+The coils were wound with \SI{0.1}{\milli\meter} enamelled copper wire.
+A thin wire fits many turns into the small winding channel of a spool.
+For a receiver coil the induced voltage is proportional to the number of turns, $V \propto N A\,\mathrm{d}B/\mathrm{d}t$ (Section~\ref{sec:bg-1-2-3}), and many turns also give the high inductance needed for resonance near \SI{20}{\kilo\hertz} with small capacitors.
+The cost is resistance.
+A \SI{0.1}{\milli\meter} copper wire has a resistance of about \SI{2.2}{\ohm\per\meter}, so a long winding has a high series resistance.
+In the transmitter this limits the coil current, and therefore the magnetic moment, for a given supply voltage.
+In the receiver it adds thermal noise and lowers the quality factor of the LC circuit.
+A thicker wire would lower the resistance, but fewer turns would fit on the same spool.
+
+\paragraph{Mounting on the trains.}
+The transmitter PCB and coil had to be fixed firmly to the locomotives without permanent changes to the models.
+They also had to be kept clear of the motor and the moving parts.
+The coil had to sit at a fixed position on the train, so that its position relative to the receivers is the same every time the train passes.
+The two locomotives have different bodies, so a separate mount was designed for each in line with their respective bodies.
+
+\paragraph{Equal coil heights.}
+The positioning algorithm works in 2D and converts amplitude to horizontal distance.
+If the receiver coils lay on the baseboard, they would be lower than the transmitter coil on the train.
+The amplitude would then depend on the height difference as well, which the 2D model does not account for.
+Stands were therefore designed to raise each receiver coil to the same centre height as the transmitter coil.
+
+% ---------------------------------------------------------------------
+\subsection{Implementation}
+\label{sec:printing:implementation}
+
+\paragraph{Transmitter spool.}
+The transmitter spool is shown in Figure~\ref{fig:printing:txspool}.
+It has a core diameter of \SI{17.5}{\milli\meter}, a flange diameter of \SI{30}{\milli\meter} and a winding height of \SI{12}{\milli\meter}, and the winding fills it to a diameter of about \SI{23}{\milli\meter}.
+Additionally it has a hole of \SI{8}{\milli\meter} in the middle for fastening the spool onto a winding machine.
+
+\begin{figure}[htbp]
+  \centering
+  \spoolholder{17.5}{30}{12}{2.5}{\O\,\SI{30}{\milli\meter}}
+  \caption{Transmitter coil spool. The dark dots mark the holes in the
+  flanges where the wire exits, and the dashed circle shows the core hidden
+  under the top flange. The flange thickness is drawn schematically.}
+  \label{fig:printing:txspool}
+\end{figure}
+
+\paragraph{Receiver spools.}
+The receiver spools use the same design but with a height of \SI{5}{\milli\meter} and core diameters of \SI{50}{\milli\meter} and \SI{90}{\milli\meter} (Figure~\ref{fig:printing:rxspools}).
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{\linewidth}
+    \centering
+    \spoolholder{50}{78}{5}{0.58}{\O\,\SI{78}{\milli\meter}}
+    \caption{\SI{50}{\milli\meter} receiver spool.}
+  \end{subfigure}
+
+  \bigskip
+  \begin{subfigure}[b]{\linewidth}
+    \centering
+    \spoolholder{90}{110}{5}{0.58}{\O\,\SI{110}{\milli\meter}}
+    \caption{\SI{90}{\milli\meter} receiver spool (used).}
+  \end{subfigure}
+  \caption{Receiver coil spools, drawn to the same scale. The dark dots
+  mark the wire exit holes, and the dashed circle shows the core hidden
+  under the top flange.}
+  \label{fig:printing:rxspools}
+\end{figure}
+
+\paragraph{Coil winding.}
+All coils were wound on the printed spools with a coil-winding machine.
+The machine rotates the spool at a controlled speed and counts the turns.
+This gives an even winding and keeps track of the number of turns, which hand winding could not do for the thousands of turns on the receiver coils.
+The \SI{50}{\milli\meter} receiver coil was wound with 2650 turns, the \SI{90}{\milli\meter} receiver coil with 1830 turns and the transmitter coils with \txturns{} turns.
+
+\paragraph{Train A.}
+On the first locomotive, printed supports hold the transmitter PCB above the locomotive's own electronics (Figure~\ref{fig:printing:photos:a}).
+The supports raise the board high enough to clear the motor and the existing circuit boards.
+They have holes through which the transmitter PCB can be fastened to the electronics on the locomotive with screws.
+
+\paragraph{Train B.}
+The second locomotive was missing a circuit board in the same orientation as the transmitter.
+For this reason, a base plate was fitted in place of the original circuit boards and has the same footprint, \SI{101}{\milli\meter}~$\times$~\SI{24}{\milli\meter}.
+Printed supports on the base plate carry a printed deck that the transmitter PCB is mounted on (Figure~\ref{fig:printing:photos:b}).
+As there was no space for mounting the coil on the locomotive at the same end as the first locomotive, a holder was printed to fit at the end of the locomotive.
+The layout is shown schematically in Figure~\ref{fig:printing:trainmount}.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{0.49\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/3d-print/train_mount_a.png}
+    \caption{Train A: transmitter PCB on printed supports.}
+    \label{fig:printing:photos:a}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.47\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/3d-print/train_mount_b.png}
+    \caption{Train B: base plate, supports, deck and coil holder.}
+    \label{fig:printing:photos:b}
+  \end{subfigure}
+  \caption{Transmitter electronics mounted on the two locomotives.}
+  \label{fig:printing:photos}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[font=\footnotesize, x=1mm, y=1mm,
+      lbl/.style={align=left, font=\footnotesize}]
+    \trainB
+    % labels
+    \draw[thin] (10,28.5) -- (-8,28.5) node[left, lbl]{base plate\\(\SI{101}{\milli\meter}~$\times$~\SI{24}{\milli\meter}\\footprint)};
+    \draw[thin] (102,34) -- (128,46) node[right, lbl]{supports at the\\PCB corners};
+    \draw[thin] (75,39.5) -- (75,56) node[above, lbl]{transmitter PCB};
+    \draw[thin] (115,25.5) -- (128,34) node[right, lbl]{coil holder\\+ spool};
+    % legend
+    \filldraw[print] (-5,-9) rectangle (0,-6); \node[right] at (1,-7.5) {3D-printed};
+  \end{tikzpicture}}
+  \caption{Schematic side view of the mount on train B (not to scale).
+  Grey: printed parts.}
+  \label{fig:printing:trainmount}
+\end{figure}
+
+\paragraph{Receiver stands.}
+Each receiver coil sits on a printed cylindrical stand of height \standheight{}.
+The height was chosen so that the centre of the receiver coil is level with the centre of the transmitter coil on the train (Figure~\ref{fig:printing:stand}).
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[font=\normalsize, x=1mm, y=1mm]
+    % baseboard and track
+    \fill[brown!25] (-10,-4) rectangle (240,0);
+    \draw (-10,0) -- (240,0);
+    \fill[gray!70] (-5,0) rectangle (125,23.25);
+    \node[below] at (55,-4) {track};
+    \node[below] at (190,-4) {baseboard};
+    % train B, identical to the mount figure, standing on the track
+    \begin{scope}[yshift=23.25mm]
+      \trainB
+    \end{scope}
+    % receiver stand + 90 mm coil (coil centre level with the train coil)
+    \filldraw[print] (178,0) rectangle (202,38);
+    \filldraw[print] (165,38) rectangle (215,39.5);
+    \filldraw[wire] (167,39.5) rectangle (213,45.5);
+    \filldraw[print] (165,45.5) rectangle (215,47);
+    \node[align=center] at (190,19) {stand};
+    % alignment line through both coil centres
+    \draw[dashed, red!70!black, thick] (100,42.5) -- (222,42.5);
+    \node[below, red!70!black, align=center] at (143.5,41.75) {common coil\\centre height};
+    % stand height dimension
+    \draw[thin] (202,38) -- (225,38);
+    \draw[dim] (223,0) -- node[right]{\standheight} (223,38);
+    \node[above] at (190,48) {receiver coil};
+    \draw[thin] (115,48.75) -- (115,80) node[above]{transmitter coil};
+  \end{tikzpicture}}
+  \caption{Receiver stand (not to scale). The stand raises the receiver coil
+  so that its centre is level with the transmitter coil on the train.}
+  \label{fig:printing:stand}
+\end{figure}
+
+% ---------------------------------------------------------------------
+\subsection{Results}
+\label{sec:printing:results}
+
+All parts were printed and assembled, and the coils were wound as planned.
+Table~\ref{tab:printing:coils} summarises the finished coils.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Finished coils. The outer diameter is that of the finished
+  winding.}
+  \label{tab:printing:coils}
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{@{}lccccc@{}}
+    \toprule
+    Coil & Core diameter & Outer diameter & Turns & Inductance & Resistance \\
+    \midrule
+    Transmitter, train A  & \SI{17.5}{\milli\meter} & \SI{23}{\milli\meter}  & $\approx$1700 & \SI{43.75}{\milli\henry} & \SI{563.4}{\ohm} \\
+    Transmitter, train B  & \SI{17.5}{\milli\meter} & \SI{23}{\milli\meter}  & $\approx$1700 & \SI{44.5}{\milli\henry}  & \SI{223}{\ohm} \\
+    Receiver (not used)  & \SI{50}{\milli\meter}   & --                     & 2650 & \SI{622}{\milli\henry} & \SI{15.54}{\kilo\ohm} \\
+    Receiver (used)      & \SI{90}{\milli\meter}   & \SI{100}{\milli\meter} & 1830 & \SI{625}{\milli\henry} & \SI{14.15}{\kilo\ohm} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The two transmitter coils were wound on identical spools with the same number of turns and reached almost the same inductance, \SI{43.75}{\milli\henry} and \SI{44.5}{\milli\henry}.
+Their resistances, however, differ by a factor of 2.5: \SI{223}{\ohm} for the coil on train~B and \SI{563.4}{\ohm} for the coil on train~A.
+
+The two receiver coils reached almost the same inductance.
+The measured resistances of the receiver coils, \SI{15.54}{\kilo\ohm} and \SI{14.15}{\kilo\ohm}, are about ten times higher than the roughly \SI{1}{\kilo\ohm} expected from the wire length (about \SI{470}{\meter} and \SI{550}{\meter} at \SI{2.2}{\ohm\per\meter}).
+The reason was not investigated.
+The \SI{90}{\milli\meter} coil has fewer turns but encloses more than three times the area of the \SI{50}{\milli\meter} coil.
+Both could be tuned to resonate near \SI{20}{\kilo\hertz} (Section~\ref{section:receiver}).
+The winding machine gave even windings, and all receivers were wound with the same number of turns.
+This gave the four detector tiles the same coil.
+
+The transmitter mounts held the PCB and the coil in place while the trains drove around the track during the positioning tests (Section~\ref{section:positioning}).
+The base plate on train B fitted in place of the original circuit boards without changes to the locomotive.
+
+The stands placed the receiver coils at the same height as the transmitter coils.
+Height differences were therefore not found to be a significant source of error compared with the problems found with the sound cards and cabling (Section~\ref{section:positioning}).
+
+% ---------------------------------------------------------------------
+\subsection{Discussion}
+\label{sec:printing:discussion}
+
+The main drawback was the large difference in resistance between the two transmitter coils.
+About \SI{108}{\meter} of wire is needed for 1700 turns with a mean diameter of about \SI{20}{\milli\meter}, which with \SI{2.2}{\ohm\per\meter} gives about \SI{240}{\ohm}.
+The coil on train~B agrees with this, while the coil on train~A has more than twice the expected resistance.
+The windings themselves are therefore probably not the cause; a poor solder joint at the thin wire or damage to the wire during winding are possible explanations, but the cause was not determined (Section~\ref{section:transmitter}).
+At resonance the coil current is limited by the resistance, so the coil on train~A gets about 2.5 times less current and gives a weaker field than the coil on train~B for the same drive voltage.
+The two trains therefore need separate calibration in the positioning algorithm, unless the coil on train~A is rewound.
+In a future version, the resistance of each coil should be measured directly after winding, so that a faulty coil is found before it is mounted.
+
+The high resistance of the \SI{0.1}{\milli\meter} wire also limits the current of a correctly wound transmitter coil and the quality factor of the receivers.
+A slightly thicker wire, a deeper winding channel, or both, would lower the resistance while keeping the number of turns.

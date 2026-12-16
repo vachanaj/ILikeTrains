@@ -3,23 +3,36 @@
     Indoor positioning systems have various use cases for industries such as tracking inventory or navigating large buildings \cite{Wang2026}.
     However, existing solutions often struggle in these environments: GPS suffers from indoor signal attenuation and multipath interference \cite{Sysnav2024}, while NFC is limited by short range \cite{Workm82024}.
     Other systems like camera-based setups limit privacy \cite{Chelani2025} and Bluetooth devices like AirTags lack real-time updates \cite{VandeVelde2024}. 
-    Thus, the requirements for an effective indoor positioning system include low interference and cost and no line-of-sight requirements.
+    Thus, the requirements for an effective indoor positioning system include low interference and no line-of-sight requirements.
     We therefore, investigate an electromagnetic positioning system designed specifically for 2D indoor localization, using model trains as the objects to be tracked.
 
     \begin{subsection}{Problem statement}
-        Electromagnetic solutions have their own engineering challenges such as distortion caused by picking up  electromagnetic interference.
-        Furthermore, the system's range is limited by the strength of its magnetic field, which diminishes with distance. 
-        Compensating for this requires either increasing transmitter power or using larger coils. 
-        Because power draw is constrained by the train setup and physical dimensions are limited by the scale of the locomotive, achieving sufficient operating range presents a significant design challenge.
+        Automated and telemetry-driven model railway operations require continuous, real-time two-dimensional positioning of multiple trains across reconfigurable layouts.
+        Given we are building an electromagnetic solution, it comes with its own engineering challenges.
+        Our goal is to achieve a radial accuracy of 5 cm which requires a high signal-to-noise ratio (SNR) for the received signal.
+        This factor is affected by the power draw from the train setup, electromagnetic interference from the track, and the physical dimensions of coils.
+        Handling these constraints poses a significant challenge in the design of the system.
+        Since the system should also be applicable to different scenarios, the design should be modular and scalable, allowing for easy addition of new transmitters and receivers.
+        Lastly, the system should be able to distinguish between multiple trains, which requires a unique identifier for each train.
     \end{subsection}
     
     \begin{subsection}{Scope/Limitations}
-        data aquisition using sound cardsinstead of ?
+        \label{section:scope}
+        The scope of this project is to design and implement a 2D indoor positioning system for model trains using electromagnetic principles and display their live positions.
+        Due to the limited time frame of the project, data acquisition is done using sound cards instead of dedicated analogue-to-digital converters.
+        A complete error analysis of the system is left out. 
+        We have not evaluated whether to send out signals periodically or continuously although our implementation sends signals continuously.
+        Additionally, the system was to be integrated into the Arrowhead model train control system \cite{sdoque_systems_repo}, but due to time constraints, the integration was not completed.
     \end{subsection}
   
     \begin{subsection}{Report structure}
-        The remainder of this report is organized as follows: Section 3 presents related work used for research, Section 4 gives an overview of the system, Section 5 describes the power supply for the system, Section 6 describes the transmitter, Section 7 describes the receiver, Section 8 describes the positioning algorithm, Section 9 discusses the overall resulting system and Section 10 concludes the report.
-        Section 5, 6, 7, 8 are further structured into method, results and discussion subsections. 
+        The remainder of this report is organised as follows.
+        Section~\ref{sec:background-analysis} presents the theory and the earlier work that the design builds on.
+        Section~\ref{section:system} gives an overview of the system, its requirements and the main design decisions.
+        Section~\ref{section:transmitter} describes the transmitter, including the power supply from the track, Section~\ref{section:receiver} the receiver and Section~\ref{section:positioning} the positioning algorithm.
+        Section~\ref{sec:printing} describes the 3D-printed parts and how the coils were made.
+        Sections~\ref{section:transmitter} to~\ref{sec:printing} each end with results and a discussion.
+        Section~\ref{section:overall-discussion} discusses the complete system, and the last section concludes the report.
     \end{subsection}
     
 \end{section}
